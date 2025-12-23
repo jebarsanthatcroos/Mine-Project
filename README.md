@@ -1,36 +1,104 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
-
-## Getting Started
-
-First, run the development server:
-
-```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+├ ƒ /api/admin/doctor
+├ ƒ /api/admin/doctor/[id]
+├ ƒ /api/admin/doctor/[id]/stats
+├ ƒ /api/admin/doctor/profile/check
+├ ƒ /api/admin/doctor/stats
+├ ƒ /api/admin/users
+├ ƒ /api/admin/users/[id]
+├ ƒ /api/admin/users/[id]/stats
+├ ƒ /api/admin/users/search
+├ ƒ /api/admin/users/stats
+├ ƒ /api/allproduct
+├ ƒ /api/appointments
+├ ƒ /api/appointments/[appointmentsid]
+├ ƒ /api/appointments/me
+├ ƒ /api/appointments/me/[id]
+├ ƒ /api/appointments/new
+├ ƒ /api/appointments/stats
+├ ƒ /api/auth/[...nextauth]
+├ ƒ /api/auth/forgot-password
+├ ƒ /api/auth/register
+├ ƒ /api/auth/reset-password
+├ ƒ /api/auth/signup
+├ ƒ /api/check_out
+├ ƒ /api/contact
+├ ƒ /api/debug
+├ ƒ /api/doctor
+├ ƒ /api/doctor/analytics
+├ ƒ /api/doctor/prescriptions
+├ ƒ /api/doctor/prescriptions/[id]
+├ ƒ /api/doctor/prescriptions/stats
+├ ƒ /api/doctor/profile
+├ ƒ /api/doctor/profile/stats
+├ ƒ /api/doctor/records
+├ ƒ /api/doctor/records/[id]
+├ ƒ /api/doctor/records/download
+├ ƒ /api/doctor/settings
+├ ƒ /api/inventory
+├ ƒ /api/inventory/[id]
+├ ƒ /api/lab/lab-technicians
+├ ƒ /api/lab/lab-technicians/[id]
+├ ƒ /api/lab/lab-technicians/[id]/workload
+├ ƒ /api/lab/lab-technicians/available
+├ ƒ /api/lab/lab-technicians/available/[id]
+├ ƒ /api/lab/lab-test-requests
+├ ƒ /api/lab/lab-test-requests/[id]
+├ ƒ /api/lab/lab-tests
+├ ƒ /api/lab/lab-tests/[id]
+├ ƒ /api/medicalHistory
+├ ƒ /api/medicalHistory/[id]
+├ ƒ /api/medicalHistory/status
+├ ƒ /api/messages
+├ ƒ /api/messages/conversations
+├ ƒ /api/messages/conversations/[id]
+├ ƒ /api/messages/conversations/[id]/read
+├ ƒ /api/messages/unread/count
+├ ƒ /api/notifications
+├ ƒ /api/notifications/[id]
+├ ƒ /api/notifications/mark-read
+├ ƒ /api/notifications/preferences
+├ ƒ /api/orders/[orderId]
+├ ƒ /api/orders/my-order
+├ ƒ /api/patients
+├ ƒ /api/patients/[id]
+├ ƒ /api/patients/appointments
+├ ƒ /api/patients/check
+├ ƒ /api/patients/me
+├ ƒ /api/patients/new
+├ ƒ /api/patients/search
+├ ƒ /api/patients/stats
+├ ƒ /api/pharmacy
+├ ƒ /api/pharmacy/[id]
+├ ƒ /api/pharmacy/delivery/[id]
+├ ƒ /api/pharmacy/orders
+├ ƒ /api/pharmacy/orders/[orderId]
+├ ƒ /api/pharmacy/shop
+├ ƒ /api/pharmacy/shop/[id]
+├ ƒ /api/pharmacy/user
+├ ƒ /api/pharmacy/user/[userid]
+├ ƒ /api/products
+├ ƒ /api/products/[id]
+├ ƒ /api/products/user
+├ ƒ /api/products/user/[id]
+├ ƒ /api/products/user/my-cart
+├ ƒ /api/profile
+├ ƒ /api/profile/[id]
+├ ƒ /api/profile/image
+├ ƒ /api/profile/password
+├ ƒ /api/profile/stats
+├ ƒ /api/receptionists
+├ ƒ /api/receptionists/[id]
+├ ƒ /api/receptionists/[id]/appointments
+├ ƒ /api/receptionists/[id]/performance
+├ ƒ /api/receptionists/[id]/schedule
+├ ƒ /api/receptionists/available
+├ ƒ /api/receptionists/reset-appointments
+├ ƒ /api/receptionists/stats
+├ ƒ /api/records
+├ ƒ /api/records/[id]
+├ ƒ /api/records/download
+├ ƒ /api/records/records
+├ ƒ /api/settings
+└ ƒ /api/users
