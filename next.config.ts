@@ -1,10 +1,8 @@
-import type { NextConfig } from 'next';
-
-const nextConfig: NextConfig = {
+/** @type {import('next').NextConfig} */
+const nextConfig = {
   reactStrictMode: true,
 
   images: {
-    // Use remotePatterns instead of the deprecated 'domains'
     remotePatterns: [
       { protocol: 'https', hostname: 'th.bing.com' },
       { protocol: 'https', hostname: 'example.com' },
@@ -31,4 +29,4 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+module.exports = nextConfig;
