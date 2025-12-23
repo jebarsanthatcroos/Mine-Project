@@ -1,43 +1,39 @@
-/* eslint-disable @typescript-eslint/no-require-imports */
 import { NextRequest } from 'next/server';
-import { GET } from '@/app/api/patients/route';
-import Patient from '@/models/Patient';
+import Patient from '../../../../models/Patient';
+import UserModel from '../../../../models/User';
+import { GET } from '../route';
+import { getServerSession } from 'next-auth';
 
+const mockLean = jest.fn();
 
-const mockExec = jest.fn();
-const mockChain: any = {
+const mockChain = {
   populate: jest.fn().mockReturnThis(),
   sort: jest.fn().mockReturnThis(),
   skip: jest.fn().mockReturnThis(),
   limit: jest.fn().mockReturnThis(),
-  lean: jest.fn().mockReturnThis(),
-  exec: mockExec,
+  lean: mockLean,
 };
-mockChain.then = (resolve: any, reject: any) =>
-  mockExec().then(resolve, reject);
 
-jest.mock('next/server', () => {
-  return {
-    NextRequest: class {
-      url: string;
-      constructor(url: string) {
-        this.url = url;
-      }
-    },
-    NextResponse: {
-      json: (data: any, init?: { status?: number }) => ({
-        json: async () => data,
-        status: init?.status || 200,
-      }),
-    },
-  };
-});
+jest.mock('next/server', () => ({
+  NextRequest: class {
+    url: string;
+    constructor(url: string) {
+      this.url = url;
+    }
+  },
+  NextResponse: {
+    json: jest.fn((data: any, init?: { status?: number }) => ({
+      json: async () => data,
+      status: init?.status || 200,
+    })),
+  },
+}));
 
 jest.mock('next-auth', () => ({
   __esModule: true,
   default: jest.fn(),
   getServerSession: jest.fn().mockResolvedValue({
-    user: { id: '1', email: 'jebarsanthatcroos@gmail.com' },
+    user: { id: '1', email: 'admin@test.com' },
   }),
 }));
 
@@ -45,13 +41,8 @@ jest.mock('@/models/Patient', () => ({
   __esModule: true,
   default: {
     find: jest.fn(),
-    findOne: jest.fn(),
-    findById: jest.fn(),
-    create: jest.fn(),
-    findByIdAndUpdate: jest.fn(),
     countDocuments: jest.fn(),
     aggregate: jest.fn(),
-    getPatientStats: jest.fn(),
   },
 }));
 
@@ -68,14 +59,14 @@ jest.mock('@/lib/mongodb', () => ({
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockExec.mockResolvedValue([]);
-  
+
+  // Default mocks
   (Patient.find as jest.Mock).mockReturnValue(mockChain);
+  mockLean.mockResolvedValue([]);
   (Patient.countDocuments as jest.Mock).mockResolvedValue(0);
   (Patient.aggregate as jest.Mock).mockResolvedValue([]);
-  
-  const User = require('@/models/User').default;
-  (User.findOne as jest.Mock).mockResolvedValue({
+
+  (UserModel.findOne as jest.Mock).mockResolvedValue({
     _id: '1',
     email: 'admin@test.com',
     role: 'ADMIN',
@@ -83,74 +74,85 @@ beforeEach(() => {
 });
 
 describe('GET /api/patients', () => {
-  it('should return patients with pagination', async () => {
-    // Mock data
+  it('should return patients with pagination, statistics, and search', async () => {
     const mockPatients = [
-      { _id: '1', firstName: 'Alice', lastName: 'Smith', email: 'alice@test.com', isActive: true },
-      { _id: '2', firstName: 'Bob', lastName: 'Johnson', email: 'bob@test.com', isActive: true },
-    ];
-    
-    mockExec.mockResolvedValue(mockPatients);
-    (Patient.countDocuments as jest.Mock).mockResolvedValue(2);
-    (Patient.aggregate as jest.Mock).mockResolvedValue([
       {
-        totalCount: 2,
-        activeCount: 2,
-        maleCount: 1,
-        femaleCount: 1,
-        otherGenderCount: 0,
+        _id: '1',
+        firstName: 'sovika',
+        lastName: 'sovika',
+        email: 'sovika@test.com',
+        isActive: true,
+        gender: 'FEMALE',
+        dateOfBirth: '1990-01-01',
+        createdAt: '2023-01-01T00:00:00.000Z',
       },
-    ]);
+      {
+        _id: '2',
+        firstName: 'larksanan',
+        lastName: 'larksanan',
+        email: 'larksanan@test.com',
+        isActive: true,
+        gender: 'MALE',
+        dateOfBirth: '2001-06-15',
+        createdAt: '2023-02-01T00:00:00.000Z',
+      },
+    ];
 
-    // Create request
-    const req = new NextRequest('http://localhost:3000/api/patients');
-    
-    // Call endpoint
+    mockLean.mockResolvedValue(mockPatients);
+    (Patient.countDocuments as jest.Mock).mockResolvedValue(2);
+    (Patient.aggregate as jest.Mock)
+      .mockResolvedValueOnce([
+        {
+          totalCount: 2,
+          activeCount: 2,
+          maleCount: 1,
+          femaleCount: 1,
+          otherGenderCount: 0,
+        },
+      ])
+      .mockResolvedValueOnce([
+        { _id: 'A+', count: 1 },
+        { _id: 'B+', count: 1 },
+      ]);
+
+    const req = new NextRequest(
+      'http://localhost:3000/api/patients?search=Alice&page=1&limit=10'
+    );
     const res = await GET(req);
     const data = await res.json();
 
-    // Assertions
+    // Check response status
     expect(res.status).toBe(200);
+
+    // Check success
     expect(data.success).toBe(true);
-    expect(data.data).toHaveLength(2);
-    expect(data.data[0].firstName).toBe('Alice');
+
+    // Check pagination
+    expect(data.pagination.page).toBe(1);
+    expect(data.pagination.limit).toBe(10);
     expect(data.pagination.total).toBe(2);
-    expect(data.pagination.currentPage).toBe(1);
-    expect(data.pagination.pageSize).toBe(10);
-    expect(data.pagination.totalPages).toBe(1);
-  });
+    expect(data.pagination.pages).toBe(1);
+    expect(data.pagination.hasNextPage).toBe(false);
+    expect(data.pagination.hasPrevPage).toBe(false);
 
-  it('should handle search query', async () => {
-    const mockPatients = [{ _id: '1', firstName: 'Alice', email: 'alice@test.com' }];
-    mockExec.mockResolvedValue(mockPatients);
-    (Patient.countDocuments as jest.Mock).mockResolvedValue(1);
+    expect(data.data).toHaveLength(2);
+    expect(data.data[0].firstName).toBe('sovika');
+    expect(data.data[0].age).toBeGreaterThan(30);
 
-    const req = new NextRequest('http://localhost:3000/api/patients?search=Alice');
-    const res = await GET(req);
-    const data = await res.json();
+    expect(data.statistics.total).toBe(2);
+    expect(data.statistics.active).toBe(2);
+    expect(data.statistics.genders.male).toBe(1);
+    expect(data.statistics.genders.female).toBe(1);
 
-    expect(res.status).toBe(200);
-    expect(data.success).toBe(true);
-    expect(data.data[0].firstName).toBe('Alice');
-  });
+    expect(data.statistics.bloodTypes['A+']).toBe(1);
+    expect(data.statistics.bloodTypes['B+']).toBe(1);
 
-  it('should handle page and limit parameters', async () => {
-    mockExec.mockResolvedValue([]);
-    (Patient.countDocuments as jest.Mock).mockResolvedValue(50);
-
-    const req = new NextRequest('http://localhost:3000/api/patients?page=2&limit=20');
-    const res = await GET(req);
-    const data = await res.json();
-
-    expect(res.status).toBe(200);
-    expect(data.pagination.currentPage).toBe(2);
-    expect(data.pagination.pageSize).toBe(20);
-    expect(data.pagination.totalPages).toBe(3);
+    expect(data.filters.search).toBe('Alice');
+    expect(data.filters.page).toBe(undefined);
   });
 
   it('should return 401 when not authenticated', async () => {
-    const { getServerSession } = require('next-auth');
-    getServerSession.mockResolvedValueOnce(null);
+    (getServerSession as jest.Mock).mockResolvedValueOnce(null);
 
     const req = new NextRequest('http://localhost:3000/api/patients');
     const res = await GET(req);
@@ -161,9 +163,8 @@ describe('GET /api/patients', () => {
     expect(data.message).toBe('Unauthorized');
   });
 
-  it('should return 403 when not admin', async () => {
-    const User = require('@/models/User').default;
-    (User.findOne as jest.Mock).mockResolvedValue({
+  it('should return 403 when user does not have permission', async () => {
+    (UserModel.findOne as jest.Mock).mockResolvedValueOnce({
       _id: '1',
       email: 'user@test.com',
       role: 'USER',
@@ -175,6 +176,6 @@ describe('GET /api/patients', () => {
 
     expect(res.status).toBe(403);
     expect(data.success).toBe(false);
-    expect(data.message).toBe('Forbidden: Admin access required');
+    expect(data.message).toBe('Forbidden - Insufficient permissions');
   });
 });

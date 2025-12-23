@@ -168,10 +168,17 @@ export async function POST(request: NextRequest, context: RouteContext) {
 
     await updatedTechnician.populate('user', 'name email phone profileImage');
 
+    // Create proper message based on action
+    const messages: { [key: string]: string } = {
+      assign: 'Test assigned successfully',
+      complete: 'Test completed successfully',
+      update: 'Test updated successfully',
+    };
+
     return NextResponse.json({
       technician: updatedTechnician,
       action,
-      message: `Test ${action}ed successfully`,
+      message: messages[action],
     });
   } catch (error: any) {
     console.error('Error updating technician workload:', error);

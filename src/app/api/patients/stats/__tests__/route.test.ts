@@ -50,7 +50,7 @@ jest.mock('@/lib/mongodb', () => ({
 
 beforeEach(() => {
   jest.clearAllMocks();
-  
+
   const User = require('@/models/User').default;
   (User.findOne as jest.Mock).mockResolvedValue({
     _id: '1',
@@ -99,7 +99,7 @@ describe('GET /api/patients/stats', () => {
   it('should return basic stats if getPatientStats is not available', async () => {
     // Mock that getPatientStats method doesn't exist
     (Patient.getPatientStats as jest.Mock).mockResolvedValue(null);
-    
+
     (Patient.countDocuments as jest.Mock)
       .mockResolvedValueOnce(100) // Total
       .mockResolvedValueOnce(85); // Active
@@ -189,7 +189,9 @@ describe('GET /api/patients/stats', () => {
   });
 
   it('should handle database errors', async () => {
-    (Patient.getPatientStats as jest.Mock).mockRejectedValue(new Error('Database error'));
+    (Patient.getPatientStats as jest.Mock).mockRejectedValue(
+      new Error('Database error')
+    );
 
     const req = new NextRequest('http://localhost:3000/api/patients/stats');
     const res = await GET(req);

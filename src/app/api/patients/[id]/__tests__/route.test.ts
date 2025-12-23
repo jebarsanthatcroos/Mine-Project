@@ -1,10 +1,6 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 import { NextRequest } from 'next/server';
-import {
-  GET,
-  PUT,
-  DELETE,
-} from '@/app/api/patients/[id]/route';
+import { GET, PUT, DELETE } from '@/app/api/patients/[id]/route';
 import Patient from '@/models/Patient';
 
 // Mock setup
@@ -71,10 +67,10 @@ jest.mock('@/lib/mongodb', () => ({
 beforeEach(() => {
   jest.clearAllMocks();
   mockExec.mockResolvedValue(null);
-  
+
   (Patient.findById as jest.Mock).mockReturnValue(mockChain);
   (Patient.findByIdAndUpdate as jest.Mock).mockReturnValue(mockChain);
-  
+
   const User = require('@/models/User').default;
   (User.findOne as jest.Mock).mockResolvedValue({
     _id: '1',
@@ -92,11 +88,15 @@ describe('GET /api/patients/[id]', () => {
       email: 'alice@test.com',
       isActive: true,
     };
-    
+
     mockExec.mockResolvedValue(mockPatient);
 
-    const req = new NextRequest('http://localhost:3000/api/patients/patient123');
-    const res = await GET(req, { params: Promise.resolve({ id: 'patient123' }) });
+    const req = new NextRequest(
+      'http://localhost:3000/api/patients/patient123'
+    );
+    const res = await GET(req, {
+      params: Promise.resolve({ id: 'patient123' }),
+    });
     const data = await res.json();
 
     expect(res.status).toBe(200);
@@ -108,8 +108,12 @@ describe('GET /api/patients/[id]', () => {
   it('should return 404 if patient not found', async () => {
     mockExec.mockResolvedValue(null);
 
-    const req = new NextRequest('http://localhost:3000/api/patients/nonexistent');
-    const res = await GET(req, { params: Promise.resolve({ id: 'nonexistent' }) });
+    const req = new NextRequest(
+      'http://localhost:3000/api/patients/nonexistent'
+    );
+    const res = await GET(req, {
+      params: Promise.resolve({ id: 'nonexistent' }),
+    });
     const data = await res.json();
 
     expect(res.status).toBe(404);
@@ -118,8 +122,12 @@ describe('GET /api/patients/[id]', () => {
   });
 
   it('should return 400 for invalid id', async () => {
-    const req = new NextRequest('http://localhost:3000/api/patients/invalid-id');
-    const res = await GET(req, { params: Promise.resolve({ id: 'invalid-id' }) });
+    const req = new NextRequest(
+      'http://localhost:3000/api/patients/invalid-id'
+    );
+    const res = await GET(req, {
+      params: Promise.resolve({ id: 'invalid-id' }),
+    });
     const data = await res.json();
 
     expect(res.status).toBe(400);
@@ -145,12 +153,17 @@ describe('PUT /api/patients/[id]', () => {
 
     mockExec.mockResolvedValue(mockUpdatedPatient);
 
-    const req = new NextRequest('http://localhost:3000/api/patients/patient123', {
-      method: 'PUT',
-      body: JSON.stringify(updatedData),
+    const req = new NextRequest(
+      'http://localhost:3000/api/patients/patient123',
+      {
+        method: 'PUT',
+        body: JSON.stringify(updatedData),
+      }
+    );
+
+    const res = await PUT(req, {
+      params: Promise.resolve({ id: 'patient123' }),
     });
-    
-    const res = await PUT(req, { params: Promise.resolve({ id: 'patient123' }) });
     const data = await res.json();
 
     expect(res.status).toBe(200);
@@ -164,12 +177,17 @@ describe('PUT /api/patients/[id]', () => {
   it('should return 404 if patient not found for update', async () => {
     mockExec.mockResolvedValue(null);
 
-    const req = new NextRequest('http://localhost:3000/api/patients/nonexistent', {
-      method: 'PUT',
-      body: JSON.stringify({ firstName: 'Updated' }),
+    const req = new NextRequest(
+      'http://localhost:3000/api/patients/nonexistent',
+      {
+        method: 'PUT',
+        body: JSON.stringify({ firstName: 'Updated' }),
+      }
+    );
+
+    const res = await PUT(req, {
+      params: Promise.resolve({ id: 'nonexistent' }),
     });
-    
-    const res = await PUT(req, { params: Promise.resolve({ id: 'nonexistent' }) });
     const data = await res.json();
 
     expect(res.status).toBe(404);
@@ -183,12 +201,17 @@ describe('PUT /api/patients/[id]', () => {
       phone: '123',
     };
 
-    const req = new NextRequest('http://localhost:3000/api/patients/patient123', {
-      method: 'PUT',
-      body: JSON.stringify(invalidData),
+    const req = new NextRequest(
+      'http://localhost:3000/api/patients/patient123',
+      {
+        method: 'PUT',
+        body: JSON.stringify(invalidData),
+      }
+    );
+
+    const res = await PUT(req, {
+      params: Promise.resolve({ id: 'patient123' }),
     });
-    
-    const res = await PUT(req, { params: Promise.resolve({ id: 'patient123' }) });
     const data = await res.json();
 
     expect(res.status).toBe(400);
@@ -217,11 +240,16 @@ describe('DELETE /api/patients/[id]', () => {
       isActive: false,
     });
 
-    const req = new NextRequest('http://localhost:3000/api/patients/patient123', {
-      method: 'DELETE',
+    const req = new NextRequest(
+      'http://localhost:3000/api/patients/patient123',
+      {
+        method: 'DELETE',
+      }
+    );
+
+    const res = await DELETE(req, {
+      params: Promise.resolve({ id: 'patient123' }),
     });
-    
-    const res = await DELETE(req, { params: Promise.resolve({ id: 'patient123' }) });
     const data = await res.json();
 
     expect(res.status).toBe(200);
@@ -235,11 +263,16 @@ describe('DELETE /api/patients/[id]', () => {
       exec: jest.fn().mockResolvedValue(null),
     });
 
-    const req = new NextRequest('http://localhost:3000/api/patients/nonexistent', {
-      method: 'DELETE',
+    const req = new NextRequest(
+      'http://localhost:3000/api/patients/nonexistent',
+      {
+        method: 'DELETE',
+      }
+    );
+
+    const res = await DELETE(req, {
+      params: Promise.resolve({ id: 'nonexistent' }),
     });
-    
-    const res = await DELETE(req, { params: Promise.resolve({ id: 'nonexistent' }) });
     const data = await res.json();
 
     expect(res.status).toBe(404);
@@ -259,11 +292,16 @@ describe('DELETE /api/patients/[id]', () => {
       exec: jest.fn().mockResolvedValue(deactivatedPatient),
     });
 
-    const req = new NextRequest('http://localhost:3000/api/patients/patient123', {
-      method: 'DELETE',
+    const req = new NextRequest(
+      'http://localhost:3000/api/patients/patient123',
+      {
+        method: 'DELETE',
+      }
+    );
+
+    const res = await DELETE(req, {
+      params: Promise.resolve({ id: 'patient123' }),
     });
-    
-    const res = await DELETE(req, { params: Promise.resolve({ id: 'patient123' }) });
     const data = await res.json();
 
     expect(res.status).toBe(400);

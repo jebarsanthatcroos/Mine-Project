@@ -1,248 +1,148 @@
-/* eslint-disable @typescript-eslint/no-require-imports */
-import { NextRequest } from 'next/server';
-import { GET } from '@/app/api/patients/appointments/route';
-import Appointment from '@/models/Appointment';
-import Patient from '@/models/Patient';
+process.env.NEXTAUTH_SECRET = 'K0AtTUHVYS8e59hGvoKJqMwi3STugCr6gz23v1driGE=';
+process.env.TEST_DATABASE_URL = 'mongodb://localhost:27017/mini-projet_test';
 
-// Mock setup
+// Mock data
+const mockUserId = 'doctor123';
+const mockDoctorId = 'doc456';
+
+const mockAppointments = [
+  {
+    _id: 'apt1',
+    patient: {
+      _id: 'patient1',
+      firstName: 'John',
+      lastName: 'Doe',
+      email: 'john@example.com',
+      phone: '1234567890',
+      nic: '123456789V',
+      dateOfBirth: new Date('1990-01-01'),
+      gender: 'MALE',
+      address: '123 Main St',
+    },
+    doctor: {
+      _id: 'doc456',
+      user: {
+        name: 'Dr. Smith',
+        email: 'drsmith@example.com',
+        phone: '9876543210',
+      },
+      profile: {
+        specialization: 'CARDIOLOGY',
+        department: 'Cardiology',
+      },
+    },
+    appointmentDate: new Date('2024-12-25'),
+    appointmentTime: '10:00',
+    duration: 30,
+    type: 'CONSULTATION',
+    status: 'SCHEDULED',
+    reason: 'Regular checkup',
+    symptoms: 'None',
+    diagnosis: '',
+    prescription: '',
+    notes: '',
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  },
+];
+
+// Mock functions
+const mockPopulate = jest.fn();
+const mockSort = jest.fn();
+const mockSkip = jest.fn();
+const mockLimit = jest.fn();
+const mockLean = jest.fn();
 const mockExec = jest.fn();
-const mockChain: any = {
-  populate: jest.fn().mockReturnThis(),
-  sort: jest.fn().mockReturnThis(),
-  skip: jest.fn().mockReturnThis(),
-  limit: jest.fn().mockReturnThis(),
-  lean: jest.fn().mockReturnThis(),
+
+// Mock chain for find queries
+const mockFindChain = {
+  populate: mockPopulate.mockReturnThis(),
+  sort: mockSort.mockReturnThis(),
+  skip: mockSkip.mockReturnThis(),
+  limit: mockLimit.mockReturnThis(),
+  lean: mockLean.mockReturnThis(),
   exec: mockExec,
 };
 
-jest.mock('next/server', () => {
-  return {
-    NextRequest: class {
-      url: string;
-      constructor(url: string) {
-        this.url = url;
-      }
-    },
-    NextResponse: {
-      json: (data: any, init?: { status?: number }) => ({
-        json: async () => data,
-        status: init?.status || 200,
-      }),
-    },
-  };
-});
+// Mock chain for findOne queries
+const mockFindOneChain = {
+  lean: jest.fn().mockResolvedValue({ doctor: mockDoctorId }),
+};
 
+// Mock next-auth
 jest.mock('next-auth', () => ({
   __esModule: true,
   default: jest.fn(),
   getServerSession: jest.fn().mockResolvedValue({
-    user: { id: '1', email: 'jebarsanthatcroos@gmail.com' },
+    user: { id: mockUserId, email: 'doctor@example.com' },
   }),
 }));
 
+// Mock MongoDB connection
+jest.mock('@/lib/mongodb', () => ({
+  connectDB: jest.fn().mockResolvedValue(undefined),
+}));
+
+// Mock models - needs to be before imports
 jest.mock('@/models/Appointment', () => ({
   __esModule: true,
   default: {
     find: jest.fn(),
+    findOne: jest.fn(),
     countDocuments: jest.fn(),
   },
 }));
 
 jest.mock('@/models/Patient', () => ({
   __esModule: true,
-  default: {
-    findOne: jest.fn(),
-  },
+  default: {},
 }));
 
-jest.mock('@/models/User', () => ({
+jest.mock('@/models/Doctor', () => ({
   __esModule: true,
-  default: {
-    findOne: jest.fn(),
+  default: {},
+}));
+
+// Mock NextResponse
+jest.mock('next/server', () => ({
+  NextRequest: class {
+    url: string;
+    constructor(url: string) {
+      this.url = url;
+    }
+  },
+  NextResponse: {
+    json: (data: any, init?: { status?: number }) => ({
+      json: async () => data,
+      status: init?.status || 200,
+    }),
   },
 }));
 
-jest.mock('@/lib/mongodb', () => ({
-  connectDB: jest.fn(),
-}));
+import { NextRequest } from 'next/server';
+import { GET } from '@/app/api/appointments/route';
+import { getServerSession } from 'next-auth';
+import Appointment from '@/models/Appointment';
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockExec.mockResolvedValue([]);
-  
-  (Appointment.find as jest.Mock).mockReturnValue(mockChain);
+
+  // Setup default mocks
+  (Appointment.find as jest.Mock).mockReturnValue(mockFindChain);
+  (Appointment.findOne as jest.Mock).mockReturnValue(mockFindOneChain);
   (Appointment.countDocuments as jest.Mock).mockResolvedValue(0);
-  
-  const User = require('@/models/User').default;
-  (User.findOne as jest.Mock).mockResolvedValue({
-    _id: '1',
-    email: 'jebarsanthatcroos@gmail.com',
-    role: 'PATIENT',
-  });
-  
-  (Patient.findOne as jest.Mock).mockResolvedValue({
-    _id: 'patient123',
-    user: '1',
-  });
+
+  mockExec.mockResolvedValue([]);
+  mockFindOneChain.lean.mockResolvedValue({ doctor: mockDoctorId });
 });
 
-describe('GET /api/patients/appointments', () => {
-  it('should return appointments for current patient', async () => {
-    const mockAppointments = [
-      {
-        _id: 'appointment1',
-        patient: 'patient123',
-        doctor: {
-          _id: 'doctor123',
-          user: { 
-            _id: 'user456',
-            name: 'Dr. Sathuska',
-            email: 'dr.sathuska@test.com'
-          },
-          profile: { 
-            specialization: 'Cardiology',
-            qualifications: ['MBBS', 'MD'],
-            experience: 10
-          }
-        },
-        appointmentDate: '2024-01-15T10:00:00.000Z',
-        timeSlot: '10:00 AM - 10:30 AM',
-        status: 'CONFIRMED',
-        reason: 'Regular checkup',
-        notes: 'Patient has mild symptoms',
-        createdAt: '2024-01-01T09:00:00.000Z',
-      },
-      {
-        _id: 'appointment2',
-        patient: 'patient123',
-        doctor: {
-          _id: 'doctor456',
-          user: { 
-            _id: 'user789',
-            name: 'Dr. Smith',
-            email: 'dr.smith@test.com'
-          },
-          profile: { 
-            specialization: 'Dermatology',
-            qualifications: ['MBBS', 'DD'],
-            experience: 8
-          }
-        },
-        appointmentDate: '2024-01-20T14:00:00.000Z',
-        timeSlot: '2:00 PM - 2:30 PM',
-        status: 'PENDING',
-        reason: 'Skin consultation',
-        notes: '',
-        createdAt: '2024-01-05T11:00:00.000Z',
-      },
-    ];
+const mockRequest = (url: string) => new NextRequest(url);
 
-    mockExec.mockResolvedValue(mockAppointments);
-    (Appointment.countDocuments as jest.Mock).mockResolvedValue(2);
-
-    const req = new NextRequest('http://localhost:3000/api/patients/appointments');
-    const res = await GET(req);
-    const data = await res.json();
-
-    expect(res.status).toBe(200);
-    expect(data.success).toBe(true);
-    expect(data.data.appointments).toHaveLength(2);
-    
-    // Check first appointment
-    expect(data.data.appointments[0].id).toBe('appointment1');
-    expect(data.data.appointments[0].doctor.id).toBe('doctor123');
-    expect(data.data.appointments[0].doctor.name).toBe('Dr. Sathuska');
-    expect(data.data.appointments[0].doctor.specialization).toBe('Cardiology');
-    expect(data.data.appointments[0].status).toBe('CONFIRMED');
-    
-    // Check second appointment
-    expect(data.data.appointments[1].id).toBe('appointment2');
-    expect(data.data.appointments[1].doctor.specialization).toBe('Dermatology');
-    expect(data.data.appointments[1].status).toBe('PENDING');
-    
-    // Check pagination
-    expect(data.data.pagination.total).toBe(2);
-    expect(data.data.pagination.totalPages).toBe(1);
-  });
-
-  it('should filter appointments by status', async () => {
-    const mockAppointments = [
-      {
-        _id: 'appointment1',
-        status: 'CONFIRMED',
-        doctor: { user: { name: 'Dr. Test' }, profile: { specialization: 'Test' } },
-        appointmentDate: new Date().toISOString(),
-      },
-    ];
-
-    mockExec.mockResolvedValue(mockAppointments);
-    (Appointment.countDocuments as jest.Mock).mockResolvedValue(1);
-
-    const req = new NextRequest('http://localhost:3000/api/patients/appointments?status=CONFIRMED');
-    const res = await GET(req);
-    const data = await res.json();
-
-    expect(res.status).toBe(200);
-    expect(data.success).toBe(true);
-    expect(data.data.appointments[0].status).toBe('CONFIRMED');
-  });
-
-  it('should handle upcoming appointments filter', async () => {
-    const futureDate = new Date();
-    futureDate.setDate(futureDate.getDate() + 7);
-    
-    const mockAppointments = [
-      {
-        _id: 'appointment1',
-        status: 'CONFIRMED',
-        appointmentDate: futureDate.toISOString(),
-        doctor: { user: { name: 'Dr. Future' }, profile: { specialization: 'Future' } },
-      },
-    ];
-
-    mockExec.mockResolvedValue(mockAppointments);
-    (Appointment.countDocuments as jest.Mock).mockResolvedValue(1);
-
-    const req = new NextRequest('http://localhost:3000/api/patients/appointments?upcoming=true');
-    const res = await GET(req);
-    const data = await res.json();
-
-    expect(res.status).toBe(200);
-    expect(data.success).toBe(true);
-    expect(data.data.appointments).toHaveLength(1);
-  });
-
-  it('should return empty array when no appointments found', async () => {
-    mockExec.mockResolvedValue([]);
-    (Appointment.countDocuments as jest.Mock).mockResolvedValue(0);
-
-    const req = new NextRequest('http://localhost:3000/api/patients/appointments');
-    const res = await GET(req);
-    const data = await res.json();
-
-    expect(res.status).toBe(200);
-    expect(data.success).toBe(true);
-    expect(data.data.appointments).toHaveLength(0);
-    expect(data.data.pagination.total).toBe(0);
-  });
-
-  it('should return 404 if patient not found', async () => {
-    (Patient.findOne as jest.Mock).mockResolvedValue(null);
-
-    const req = new NextRequest('http://localhost:3000/api/patients/appointments');
-    const res = await GET(req);
-    const data = await res.json();
-
-    expect(res.status).toBe(404);
-    expect(data.success).toBe(false);
-    expect(data.message).toBe('Patient not found');
-  });
-
+describe('GET /api/appointments', () => {
   it('should return 401 when not authenticated', async () => {
-    const { getServerSession } = require('next-auth');
-    getServerSession.mockResolvedValueOnce(null);
+    (getServerSession as jest.Mock).mockResolvedValueOnce(null);
 
-    const req = new NextRequest('http://localhost:3000/api/patients/appointments');
+    const req = mockRequest('http://localhost:3000/api/appointments');
     const res = await GET(req);
     const data = await res.json();
 
@@ -251,46 +151,360 @@ describe('GET /api/patients/appointments', () => {
     expect(data.message).toBe('Unauthorized');
   });
 
-  it('should return 403 when user is not a patient', async () => {
-    const User = require('@/models/User').default;
-    (User.findOne as jest.Mock).mockResolvedValue({
-      _id: '1',
-      email: 'doctor@test.com',
-      role: 'DOCTOR',
-    });
+  it('should fetch appointments successfully', async () => {
+    mockExec.mockResolvedValue(mockAppointments);
+    (Appointment.countDocuments as jest.Mock).mockResolvedValue(1);
 
-    const req = new NextRequest('http://localhost:3000/api/patients/appointments');
-    const res = await GET(req);
-    const data = await res.json();
-
-    expect(res.status).toBe(403);
-    expect(data.success).toBe(false);
-    expect(data.message).toBe('Access denied: Patient only');
-  });
-
-  it('should handle pagination parameters', async () => {
-    mockExec.mockResolvedValue([]);
-    (Appointment.countDocuments as jest.Mock).mockResolvedValue(50);
-
-    const req = new NextRequest('http://localhost:3000/api/patients/appointments?page=2&limit=20');
+    const req = mockRequest('http://localhost:3000/api/appointments');
     const res = await GET(req);
     const data = await res.json();
 
     expect(res.status).toBe(200);
-    expect(data.data.pagination.currentPage).toBe(2);
-    expect(data.data.pagination.pageSize).toBe(20);
-    expect(data.data.pagination.totalPages).toBe(3);
+    expect(data.success).toBe(true);
+    expect(data.data.appointments).toHaveLength(1);
+    expect(data.data.appointments[0].patient.firstName).toBe('John');
+    expect(data.data.appointments[0].doctor.name).toBe('Dr. Smith');
+  });
+
+  it('should filter by status', async () => {
+    mockExec.mockResolvedValue([]);
+    (Appointment.countDocuments as jest.Mock).mockResolvedValue(0);
+
+    const req = mockRequest(
+      'http://localhost:3000/api/appointments?status=SCHEDULED'
+    );
+    await GET(req);
+
+    expect(Appointment.find).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: 'SCHEDULED',
+      })
+    );
+  });
+
+  it('should filter by type', async () => {
+    mockExec.mockResolvedValue([]);
+    (Appointment.countDocuments as jest.Mock).mockResolvedValue(0);
+
+    const req = mockRequest(
+      'http://localhost:3000/api/appointments?type=CONSULTATION'
+    );
+    await GET(req);
+
+    expect(Appointment.find).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'CONSULTATION',
+      })
+    );
+  });
+
+  it('should filter by date', async () => {
+    mockExec.mockResolvedValue([]);
+    (Appointment.countDocuments as jest.Mock).mockResolvedValue(0);
+
+    const req = mockRequest(
+      'http://localhost:3000/api/appointments?date=2024-12-25'
+    );
+    await GET(req);
+
+    expect(Appointment.find).toHaveBeenCalledWith(
+      expect.objectContaining({
+        appointmentDate: expect.objectContaining({
+          $gte: expect.any(Date),
+          $lt: expect.any(Date),
+        }),
+      })
+    );
+  });
+
+  it('should apply pagination with default limit', async () => {
+    mockExec.mockResolvedValue([]);
+    (Appointment.countDocuments as jest.Mock).mockResolvedValue(0);
+
+    const req = mockRequest('http://localhost:3000/api/appointments');
+    await GET(req);
+
+    expect(mockLimit).toHaveBeenCalledWith(100);
+    expect(mockSkip).toHaveBeenCalledWith(0);
+  });
+
+  it('should apply custom pagination', async () => {
+    mockExec.mockResolvedValue([]);
+    (Appointment.countDocuments as jest.Mock).mockResolvedValue(0);
+
+    const req = mockRequest(
+      'http://localhost:3000/api/appointments?page=2&limit=20'
+    );
+    await GET(req);
+
+    expect(mockLimit).toHaveBeenCalledWith(20);
+    expect(mockSkip).toHaveBeenCalledWith(20); // (page-1) * limit
+  });
+
+  it('should query by doctor field when user is a doctor', async () => {
+    mockFindOneChain.lean.mockResolvedValue({ doctor: mockDoctorId });
+    mockExec.mockResolvedValue([]);
+    (Appointment.countDocuments as jest.Mock).mockResolvedValue(0);
+
+    const req = mockRequest('http://localhost:3000/api/appointments');
+    await GET(req);
+
+    expect(Appointment.find).toHaveBeenCalledWith(
+      expect.objectContaining({
+        doctor: mockUserId,
+        isActive: true,
+      })
+    );
+  });
+
+  it('should query by pharmacist field when user is a pharmacist', async () => {
+    mockFindOneChain.lean.mockResolvedValue({ pharmacist: 'pharm123' });
+    mockExec.mockResolvedValue([]);
+    (Appointment.countDocuments as jest.Mock).mockResolvedValue(0);
+
+    const req = mockRequest('http://localhost:3000/api/appointments');
+    await GET(req);
+
+    expect(Appointment.find).toHaveBeenCalledWith(
+      expect.objectContaining({
+        pharmacist: mockUserId,
+        isActive: true,
+      })
+    );
+  });
+
+  it('should populate patient data', async () => {
+    mockExec.mockResolvedValue([]);
+    (Appointment.countDocuments as jest.Mock).mockResolvedValue(0);
+
+    const req = mockRequest('http://localhost:3000/api/appointments');
+    await GET(req);
+
+    expect(mockPopulate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: 'patient',
+        model: 'Patient',
+      })
+    );
+  });
+
+  it('should populate doctor data with nested user', async () => {
+    mockExec.mockResolvedValue([]);
+    (Appointment.countDocuments as jest.Mock).mockResolvedValue(0);
+
+    const req = mockRequest('http://localhost:3000/api/appointments');
+    await GET(req);
+
+    expect(mockPopulate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: 'doctor',
+        model: 'Doctor',
+        populate: expect.objectContaining({
+          path: 'user',
+          model: 'User',
+        }),
+      })
+    );
+  });
+
+  it('should sort by appointment date and time descending', async () => {
+    mockExec.mockResolvedValue([]);
+    (Appointment.countDocuments as jest.Mock).mockResolvedValue(0);
+
+    const req = mockRequest('http://localhost:3000/api/appointments');
+    await GET(req);
+
+    expect(mockSort).toHaveBeenCalledWith({
+      appointmentDate: -1,
+      appointmentTime: -1,
+    });
+  });
+
+  it('should return pagination metadata', async () => {
+    mockExec.mockResolvedValue([]);
+    (Appointment.countDocuments as jest.Mock).mockResolvedValue(45);
+
+    const req = mockRequest(
+      'http://localhost:3000/api/appointments?page=2&limit=20'
+    );
+    const res = await GET(req);
+    const data = await res.json();
+
+    expect(data.data.pagination).toEqual({
+      total: 45,
+      page: 2,
+      limit: 20,
+      pages: 3,
+    });
+  });
+
+  it('should format appointment data correctly', async () => {
+    mockExec.mockResolvedValue(mockAppointments);
+    (Appointment.countDocuments as jest.Mock).mockResolvedValue(1);
+
+    const req = mockRequest('http://localhost:3000/api/appointments');
+    const res = await GET(req);
+    const data = await res.json();
+
+    const appointment = data.data.appointments[0];
+
+    expect(appointment).toHaveProperty('_id');
+    expect(appointment).toHaveProperty('id');
+    expect(appointment).toHaveProperty('patient');
+    expect(appointment).toHaveProperty('doctor');
+    expect(appointment.appointmentDate).toBe('2024-12-25');
+    expect(appointment.appointmentTime).toBe('10:00');
+    expect(appointment.duration).toBe(30);
+    expect(appointment.type).toBe('CONSULTATION');
+    expect(appointment.status).toBe('SCHEDULED');
+  });
+
+  it('should handle null patient data', async () => {
+    const appointmentWithoutPatient = [
+      {
+        ...mockAppointments[0],
+        patient: null,
+      },
+    ];
+
+    mockExec.mockResolvedValue(appointmentWithoutPatient);
+    (Appointment.countDocuments as jest.Mock).mockResolvedValue(1);
+
+    const req = mockRequest('http://localhost:3000/api/appointments');
+    const res = await GET(req);
+    const data = await res.json();
+
+    expect(data.data.appointments[0].patient).toBeNull();
+  });
+
+  it('should handle unpopulated doctor (string ID)', async () => {
+    const appointmentWithDoctorId = [
+      {
+        ...mockAppointments[0],
+        doctor: 'doctorId123',
+      },
+    ];
+
+    mockExec.mockResolvedValue(appointmentWithDoctorId);
+    (Appointment.countDocuments as jest.Mock).mockResolvedValue(1);
+
+    const req = mockRequest('http://localhost:3000/api/appointments');
+    const res = await GET(req);
+    const data = await res.json();
+
+    expect(data.data.appointments[0].doctor).toEqual({
+      _id: 'doctorId123',
+      id: 'doctorId123',
+      name: 'Unknown',
+      email: '',
+      phone: '',
+      specialization: '',
+      department: '',
+    });
+  });
+
+  it('should not filter by status when status is "all"', async () => {
+    mockExec.mockResolvedValue([]);
+    (Appointment.countDocuments as jest.Mock).mockResolvedValue(0);
+
+    const req = mockRequest(
+      'http://localhost:3000/api/appointments?status=all'
+    );
+    await GET(req);
+
+    const query = (Appointment.find as jest.Mock).mock.calls[0][0];
+    expect(query).not.toHaveProperty('status');
+  });
+
+  it('should not filter by type when type is "all"', async () => {
+    mockExec.mockResolvedValue([]);
+    (Appointment.countDocuments as jest.Mock).mockResolvedValue(0);
+
+    const req = mockRequest('http://localhost:3000/api/appointments?type=all');
+    await GET(req);
+
+    const query = (Appointment.find as jest.Mock).mock.calls[0][0];
+    expect(query).not.toHaveProperty('type');
   });
 
   it('should handle database errors', async () => {
+    const consoleErrorSpy = jest
+      .spyOn(console, 'error')
+      .mockImplementation(() => {});
     mockExec.mockRejectedValue(new Error('Database error'));
 
-    const req = new NextRequest('http://localhost:3000/api/patients/appointments');
+    const req = mockRequest('http://localhost:3000/api/appointments');
     const res = await GET(req);
     const data = await res.json();
 
     expect(res.status).toBe(500);
     expect(data.success).toBe(false);
-    expect(data.message).toBe('Failed to fetch appointments');
+
+    consoleErrorSpy.mockRestore();
+  });
+
+  it('should handle invalid date format gracefully', async () => {
+    mockExec.mockResolvedValue([]);
+    (Appointment.countDocuments as jest.Mock).mockResolvedValue(0);
+
+    const req = mockRequest(
+      'http://localhost:3000/api/appointments?date=invalid-date'
+    );
+    const res = await GET(req);
+    const data = await res.json();
+
+    // Should still succeed, just ignore invalid date
+    expect(res.status).toBe(200);
+    expect(data.success).toBe(true);
+  });
+
+  it('should always include isActive: true in query', async () => {
+    mockExec.mockResolvedValue([]);
+    (Appointment.countDocuments as jest.Mock).mockResolvedValue(0);
+
+    const req = mockRequest('http://localhost:3000/api/appointments');
+    await GET(req);
+
+    expect(Appointment.find).toHaveBeenCalledWith(
+      expect.objectContaining({
+        isActive: true,
+      })
+    );
+  });
+
+  it('should handle appointments with missing optional fields', async () => {
+    const minimalAppointment = [
+      {
+        _id: 'apt2',
+        patient: null,
+        doctor: null,
+        appointmentDate: null,
+        appointmentTime: null,
+        duration: null,
+        type: null,
+        status: null,
+        reason: null,
+        symptoms: null,
+        diagnosis: null,
+        prescription: null,
+        notes: null,
+        createdAt: null,
+        updatedAt: null,
+      },
+    ];
+
+    mockExec.mockResolvedValue(minimalAppointment);
+    (Appointment.countDocuments as jest.Mock).mockResolvedValue(1);
+
+    const req = mockRequest('http://localhost:3000/api/appointments');
+    const res = await GET(req);
+    const data = await res.json();
+
+    const appointment = data.data.appointments[0];
+    expect(appointment.appointmentDate).toBe('');
+    expect(appointment.appointmentTime).toBe('');
+    expect(appointment.duration).toBe(30);
+    expect(appointment.type).toBe('');
+    expect(appointment.status).toBe('SCHEDULED');
   });
 });

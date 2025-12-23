@@ -630,7 +630,6 @@ ReceptionistSchema.statics.calculateDepartmentMetrics = async function (
   };
 };
 
-
 ReceptionistSchema.index({ shift: 1 });
 ReceptionistSchema.index({ department: 1 });
 ReceptionistSchema.index({ employmentStatus: 1 });

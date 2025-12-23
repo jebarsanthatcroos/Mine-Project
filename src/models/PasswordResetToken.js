@@ -30,6 +30,5 @@ const passwordResetTokenSchema = new mongoose.Schema({
 // Create index for faster queries
 passwordResetTokenSchema.index({ email: 1, used: 1 });
 
-
 export default mongoose.models.PasswordResetToken ||
   mongoose.model('PasswordResetToken', passwordResetTokenSchema);

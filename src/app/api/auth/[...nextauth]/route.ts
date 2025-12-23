@@ -273,8 +273,35 @@ export const authOptions: NextAuthOptions = {
         token.bio = user.bio;
         token.isActive = user.isActive;
         token.lastLogin = user.lastLogin;
+        token.email = user.email; // Ensure email is always passed to token
 
         if (account?.provider !== 'credentials') {
+          // If the email is missing for GitHub, fetch it
+          if (account?.provider === 'github' && !token.email && account.access_token) {
+            try {
+              const githubRes = await fetch('https://api.github.com/user/emails', {
+                headers: {
+                  Authorization: `token ${account.access_token}`,
+                },
+              });
+              const emails = await githubRes.json();
+              const primaryEmail = emails.find((e: any) => e.primary && e.verified);
+              if (primaryEmail) {
+                token.email = primaryEmail.email;
+              } else if (emails.length > 0) {
+                // Fallback to first verified email if no primary
+                const verifiedEmail = emails.find((e: any) => e.verified);
+                if (verifiedEmail) {
+                  token.email = verifiedEmail.email;
+                } else {
+                  token.email = emails[0].email; // Take the first email if no primary/verified found
+                }
+              }
+            } catch (error) {
+              console.error('Failed to fetch GitHub user emails:', error);
+            }
+          }
+
           try {
             const dbUser = await handleOAuthUser(
               user,
@@ -290,6 +317,10 @@ export const authOptions: NextAuthOptions = {
             token.bio = dbUser.bio;
             token.isActive = dbUser.isActive;
             token.lastLogin = dbUser.lastLogin;
+            // Ensure dbUser email updates token email if handleOAuthUser modified it
+            if (dbUser.email) {
+              token.email = dbUser.email;
+            }
           } catch (error) {
             console.error('OAuth token update error:', error);
           }
@@ -344,9 +375,15 @@ export const authOptions: NextAuthOptions = {
 
         // Handle both Google and GitHub OAuth
         if (
-          (account?.provider === 'google' || account?.provider === 'github') &&
-          user.email
+          (account?.provider === 'google' || account?.provider === 'github')
         ) {
+          if (!user.email) {
+            console.warn(
+              `OAuth sign in failed: Email not provided by ${account.provider} for user ID ${user.id}`
+            );
+            return '/auth/error?error=EmailNotFound';
+          }
+
           await connectDB();
 
           const dbUser = await UserModel.findOne({

@@ -2,9 +2,10 @@ import { NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { connectDB } from '@/lib/mongodb';
 import Patient from '@/models/Patient';
+import User from '@/models/User';
 import { authOptions } from '@/app/api/auth/[...nextauth]/route';
 
-export async function GET( ) {
+export async function GET() {
   try {
     const session = await getServerSession(authOptions);
 
@@ -16,6 +17,26 @@ export async function GET( ) {
     }
 
     await connectDB();
+
+    // Check user role first
+    const user = await User.findOne({
+      $or: [{ _id: session.user.id }, { email: session.user.email }],
+    });
+
+    if (!user) {
+      return NextResponse.json(
+        { success: false, message: 'User not found' },
+        { status: 404 }
+      );
+    }
+
+    // Check if user is a PATIENT
+    if (user.role !== 'PATIENT') {
+      return NextResponse.json(
+        { success: false, message: 'Access denied: Patient only' },
+        { status: 403 }
+      );
+    }
 
     console.log('Looking for patient with userId:', session.user.id);
 

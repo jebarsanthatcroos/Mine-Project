@@ -3,7 +3,6 @@ import { NextRequest } from 'next/server';
 import { POST } from '@/app/api/patients/new/route';
 import Patient from '@/models/Patient';
 
-
 const mockExec = jest.fn();
 
 jest.mock('next/server', () => {
@@ -52,7 +51,7 @@ jest.mock('@/lib/mongodb', () => ({
 beforeEach(() => {
   jest.clearAllMocks();
   mockExec.mockResolvedValue(null);
-  
+
   const User = require('@/models/User').default;
   (User.findOne as jest.Mock).mockResolvedValue({
     _id: '1',
@@ -76,20 +75,24 @@ describe('POST /api/patients/new', () => {
 
     // Mock no existing patient
     (Patient.findOne as jest.Mock).mockResolvedValue(null);
-    
+
     // Mock successful creation
     (Patient.create as jest.Mock).mockResolvedValue({
       _id: 'generated_id_123',
       ...newPatientData,
       isActive: true,
-      toObject: () => ({ _id: 'generated_id_123', ...newPatientData, isActive: true }),
+      toObject: () => ({
+        _id: 'generated_id_123',
+        ...newPatientData,
+        isActive: true,
+      }),
     });
 
     const req = new NextRequest('http://localhost:3000/api/patients/new', {
       method: 'POST',
       body: JSON.stringify(newPatientData),
     });
-    
+
     const res = await POST(req);
     const data = await res.json();
 
@@ -122,7 +125,7 @@ describe('POST /api/patients/new', () => {
       method: 'POST',
       body: JSON.stringify(newPatientData),
     });
-    
+
     const res = await POST(req);
     const data = await res.json();
 
@@ -145,7 +148,8 @@ describe('POST /api/patients/new', () => {
     // Mock existing patient with same NIC
     (Patient.findOne as jest.Mock)
       .mockResolvedValueOnce(null) // First call for email check
-      .mockResolvedValueOnce({ // Second call for NIC check
+      .mockResolvedValueOnce({
+        // Second call for NIC check
         _id: 'existing_id',
         nic: '200121901656',
       });
@@ -154,7 +158,7 @@ describe('POST /api/patients/new', () => {
       method: 'POST',
       body: JSON.stringify(newPatientData),
     });
-    
+
     const res = await POST(req);
     const data = await res.json();
 
@@ -178,7 +182,7 @@ describe('POST /api/patients/new', () => {
       method: 'POST',
       body: JSON.stringify(invalidPatientData),
     });
-    
+
     const res = await POST(req);
     const data = await res.json();
 
@@ -199,13 +203,15 @@ describe('POST /api/patients/new', () => {
     };
 
     (Patient.findOne as jest.Mock).mockResolvedValue(null);
-    (Patient.create as jest.Mock).mockRejectedValue(new Error('Database error'));
+    (Patient.create as jest.Mock).mockRejectedValue(
+      new Error('Database error')
+    );
 
     const req = new NextRequest('http://localhost:3000/api/patients/new', {
       method: 'POST',
       body: JSON.stringify(newPatientData),
     });
-    
+
     const res = await POST(req);
     const data = await res.json();
 

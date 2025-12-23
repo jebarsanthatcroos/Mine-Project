@@ -134,8 +134,10 @@ export interface IUserFull extends IUserBasic {
   isActive?: boolean;
 }
 
-export interface IReceptionistPopulated
-  extends Omit<IReceptionist, 'user' | 'assignedDoctor'> {
+export interface IReceptionistPopulated extends Omit<
+  IReceptionist,
+  'user' | 'assignedDoctor'
+> {
   user: IUserFull;
   assignedDoctor?: IUserFull;
   fullName: string;
@@ -448,8 +450,10 @@ export interface IReceptionistAvailability {
   availableSlots: number;
 }
 
-export interface IReceptionistExport
-  extends Omit<IReceptionist, 'user' | 'assignedDoctor'> {
+export interface IReceptionistExport extends Omit<
+  IReceptionist,
+  'user' | 'assignedDoctor'
+> {
   userName: string;
   userEmail: string;
   userPhone: string;

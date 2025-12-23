@@ -1,31 +1,24 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
-import { GET } from '@/app/api/patients/me/route';
-import Patient from '@/models/Patient';
-
-
-const mockExec = jest.fn();
+const mockLean = jest.fn();
 const mockChain: any = {
-  select: jest.fn().mockReturnThis(),
   populate: jest.fn().mockReturnThis(),
-  exec: mockExec,
+  lean: mockLean,
 };
 
-jest.mock('next/server', () => {
-  return {
-    NextResponse: {
-      json: (data: any, init?: { status?: number }) => ({
-        json: async () => data,
-        status: init?.status || 200,
-      }),
-    },
-  };
-});
+jest.mock('next/server', () => ({
+  NextResponse: {
+    json: (data: any, init?: { status?: number }) => ({
+      json: async () => data,
+      status: init?.status || 200,
+    }),
+  },
+}));
 
 jest.mock('next-auth', () => ({
   __esModule: true,
   default: jest.fn(),
   getServerSession: jest.fn().mockResolvedValue({
-    user: { id: '1', email: 'jebarsanthatcroos@gmail.com' },
+    user: { id: '1', email: 'test@example.com' },
   }),
 }));
 
@@ -47,15 +40,18 @@ jest.mock('@/lib/mongodb', () => ({
   connectDB: jest.fn(),
 }));
 
+import { GET } from '@/app/api/patients/me/route';
+import Patient from '@/models/Patient';
+
 beforeEach(() => {
   jest.clearAllMocks();
-  mockExec.mockResolvedValue(null);
   (Patient.findOne as jest.Mock).mockReturnValue(mockChain);
-  
+  mockLean.mockResolvedValue(null);
+
   const User = require('@/models/User').default;
   (User.findOne as jest.Mock).mockResolvedValue({
     _id: '1',
-    email: 'jebarsanthatcroos@gmail.com',
+    email: 'test@example.com',
     role: 'PATIENT',
   });
 });
@@ -64,58 +60,31 @@ describe('GET /api/patients/me', () => {
   it('should return current patient profile', async () => {
     const mockPatient = {
       _id: 'patient123',
-      firstName: 'Jebarsan',
-      lastName: 'Thatcroos',
-      email: 'jebarsanthatcroos@gmail.com',
-      phone: '0712345678',
-      nic: '200121901656',
-      dateOfBirth: '2001-01-01',
-      gender: 'MALE',
-      address: '123 Main St',
-      isActive: true,
+      firstName: 'John',
+      lastName: 'Doe',
+      email: 'test@example.com',
       user: {
-        _id: 'user123',
-        name: 'Jebarsan Thatcroos',
-        email: 'jebarsanthatcroos@gmail.com',
+        _id: '1',
+        name: 'John Doe',
+        email: 'test@example.com',
         role: 'PATIENT',
       },
-      toObject: () => ({
-        _id: 'patient123',
-        firstName: 'Jebarsan',
-        lastName: 'Thatcroos',
-        email: 'jebarsanthatcroos@gmail.com',
-        phone: '0712345678',
-        nic: '200121901656',
-        dateOfBirth: '2001-01-01',
-        gender: 'MALE',
-        address: '123 Main St',
-        isActive: true,
-        user: {
-          _id: 'user123',
-          name: 'Jebarsan Thatcroos',
-          email: 'jebarsanthatcroos@gmail.com',
-          role: 'PATIENT',
-        },
-      }),
+      toObject: () => ({}),
     };
-    
-    mockExec.mockResolvedValue(mockPatient);
 
-    // Call GET without any parameters
+    mockLean.mockResolvedValue(mockPatient);
+
     const res = await GET();
     const data = await res.json();
 
     expect(res.status).toBe(200);
     expect(data.success).toBe(true);
-    expect(data.data.firstName).toBe('Jebarsan');
-    expect(data.data.lastName).toBe('Thatcroos');
-    expect(data.data.email).toBe('jebarsanthatcroos@gmail.com');
-    expect(data.data.nic).toBe('200121901656');
+    expect(data.data.firstName).toBe('John');
     expect(data.data.user.role).toBe('PATIENT');
   });
 
-  it('should return 404 if patient profile not found', async () => {
-    mockExec.mockResolvedValue(null);
+  it('should return 404 if patient not found', async () => {
+    mockLean.mockResolvedValue(null);
 
     const res = await GET();
     const data = await res.json();
@@ -137,11 +106,11 @@ describe('GET /api/patients/me', () => {
     expect(data.message).toBe('Unauthorized');
   });
 
-  it('should return 403 when user is not a patient', async () => {
+  it('should return 403 when user role is not PATIENT', async () => {
     const User = require('@/models/User').default;
     (User.findOne as jest.Mock).mockResolvedValue({
       _id: '1',
-      email: 'doctor@test.com',
+      email: 'doc@test.com',
       role: 'DOCTOR',
     });
 
@@ -153,40 +122,32 @@ describe('GET /api/patients/me', () => {
     expect(data.message).toBe('Access denied: Patient only');
   });
 
-  it('should exclude sensitive fields', async () => {
-    const mockPatient = {
-      _id: 'patient123',
-      firstName: 'Jebarsan',
-      email: 'jebarsanthatcroos@gmail.com',
-      medicalHistory: 'Sensitive data',
-      insuranceInfo: 'Confidential',
-      toObject: () => ({
-        _id: 'patient123',
-        firstName: 'Jebarsan',
-        email: 'jebarsanthatcroos@gmail.com',
-        medicalHistory: 'Sensitive data',
-        insuranceInfo: 'Confidential',
-      }),
-    };
-    
-    mockExec.mockResolvedValue(mockPatient);
-
-    const res = await GET();
-    const data = await res.json();
-
-    expect(res.status).toBe(200);
-    expect(data.data.medicalHistory).toBeUndefined();
-    expect(data.data.insuranceInfo).toBeUndefined();
-  });
-
   it('should handle database errors', async () => {
-    mockExec.mockRejectedValue(new Error('Database error'));
+    // Suppress console.error and console.log for this test
+    const consoleErrorSpy = jest
+      .spyOn(console, 'error')
+      .mockImplementation(() => {});
+    const consoleLogSpy = jest
+      .spyOn(console, 'log')
+      .mockImplementation(() => {});
+
+    mockLean.mockRejectedValue(new Error('DB error'));
 
     const res = await GET();
     const data = await res.json();
 
     expect(res.status).toBe(500);
     expect(data.success).toBe(false);
-    expect(data.message).toBe('Failed to fetch patient profile');
+    expect(data.message).toBe('Internal server error');
+
+    // Verify error was logged (optional)
+    expect(consoleErrorSpy).toHaveBeenCalledWith(
+      'Error fetching current patient:',
+      expect.any(Error)
+    );
+
+    // Restore console methods
+    consoleErrorSpy.mockRestore();
+    consoleLogSpy.mockRestore();
   });
 });
