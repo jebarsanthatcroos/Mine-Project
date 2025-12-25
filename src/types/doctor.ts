@@ -1,3 +1,96 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+// Base User Information (from User model)
+export interface DoctorUser {
+  _id?: string;
+  id?: string;
+  name: string;
+  email: string;
+  phone: string;
+  image?: string;
+  role?: string;
+}
+
+// Availability Structure (from MongoDB)
+export interface Availability {
+  days: string[];
+  startTime: string;
+  endTime: string;
+}
+
+// Alternative Availability Structure (for frontend)
+export interface AvailableHours {
+  days: string[];
+  start: string;
+  end: string;
+}
+
+// Rating Structure
+export interface DoctorRating {
+  average: number;
+  count: number;
+}
+
+// Doctor Profile (from MongoDB profile field)
+export interface IDoctorProfile {
+  specialization: string;
+  qualifications: string[];
+  experience: number;
+  consultationFee: number;
+  availability: Availability;
+  hospitalAffiliation?: string;
+  department: string;
+  licenseNumber: string;
+  licenseExpiry: Date | string;
+  languages: string[];
+  services: string[];
+  awards?: string[];
+  publications?: string[];
+  isVerified?: boolean;
+  rating?: DoctorRating;
+}
+
+// Complete Doctor Document (from MongoDB)
+export interface DoctorDocument {
+  _id: string;
+  id?: string;
+  user: string | DoctorUser; // Can be populated or just ID
+  profile: IDoctorProfile;
+  appointments?: string[];
+  patients?: string[];
+  schedules?: string[];
+  createdAt: Date | string;
+  updatedAt: Date | string;
+}
+
+// Doctor Profile (Flattened for Frontend Use)
+export interface DoctorProfile {
+  _id: string;
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  image?: string;
+  specialization: string;
+  department: string;
+  licenseNumber: string;
+  licenseExpiry?: Date | string;
+  hospital: string;
+  hospitalAffiliation?: string;
+  experience: number;
+  consultationFee: number;
+  qualifications: string[];
+  languages: string[];
+  services?: string[];
+  awards?: string[];
+  publications?: string[];
+  isVerified: boolean;
+  rating?: DoctorRating;
+  // Support both availability formats
+  availability?: Availability;
+  availableHours?: AvailableHours;
+}
+
+// Doctor Settings (for Profile Edit Forms)
 export interface DoctorSettings {
   name: string;
   email: string;
@@ -5,7 +98,7 @@ export interface DoctorSettings {
   specialization: string;
   licenseNumber: string;
   hospital: string;
-  bio: string;
+  bio?: string;
   consultationFee: number;
   availableHours: {
     start: string;
@@ -14,226 +107,152 @@ export interface DoctorSettings {
   workingDays: string[];
 }
 
-export interface DoctorProfile {
-  id: string;
-  _id: string;
-  name: string;
-  email: string;
-  phone: string;
-  specialization: string;
-  licenseNumber: string;
-  hospital: string;
-  bio: string;
-  consultationFee: number;
-  availableHours?: {
-    start: string;
-    end: string;
-  };
-  workingDays?: string[];
-  experience?: number;
-  education?: string[];
-  awards?: string[];
-  profilePicture?: string;
-  createdAt: string;
-  isVerified: boolean;
-  qualifications: string[];
-  department: string;
-  licenseExpiry: Date;
-  languages: string[];
-  services: string[];
-  publications?: string[];
-  rating?: {
-    average: number;
-    count: number;
-  };
+// Doctor Form Data (for Creating/Updating Doctors)
+export interface IDoctorFormData {
+  userId: string;
+  profile: IDoctorProfile;
 }
 
-export interface Patient {
-  _id: string;
-  firstName: string;
-  lastName: string;
-  email: string;
-  phone: string;
-  dateOfBirth: string;
-  gender: 'MALE' | 'FEMALE' | 'OTHER';
-  address?: {
-    street: string;
-    city: string;
-    state: string;
-    zipCode: string;
-    country: string;
-  };
-  emergencyContact?: {
-    name: string;
-    phone: string;
-    relationship: string;
-  };
-  medicalHistory?: string;
-  allergies?: string[];
-  medications?: string[];
-  createdAt: string;
-  updatedAt: string;
+// Doctor Search/Filter Options
+export interface DoctorFilters {
+  specialization?: string;
+  department?: string;
+  hospital?: string;
+  isVerified?: boolean;
+  minExperience?: number;
+  maxConsultationFee?: number;
+  availableDay?: string;
+  search?: string;
 }
 
-// Medical Records
-export interface MedicalRecord {
-  _id: string;
-  patientId: Patient;
-  recordType:
-    | 'CONSULTATION'
-    | 'LAB_RESULT'
-    | 'IMAGING'
-    | 'ECG'
-    | 'PRESCRIPTION'
-    | 'PROGRESS_NOTE'
-    | 'SURGICAL_REPORT'
-    | 'DISCHARGE_SUMMARY'
-    | 'OTHER';
-  title: string;
-  description: string;
-  date: string;
-  status: 'ACTIVE' | 'COMPLETED' | 'ARCHIVED';
-  attachments: string[];
-  createdAt: string;
-  updatedAt: string;
-  doctorNotes?: string;
-}
-
-export interface MedicalRecordFormData {
-  patientId: string;
-  recordType: string;
-  title: string;
-  description: string;
-  date: string;
-  status: string;
-  doctorNotes: string;
-  attachments: File[];
-  existingAttachments: string[];
-}
-
-// Prescription Management
-export interface Medication {
-  name: string;
-  dosage: string;
-  frequency: string;
-  duration: string;
-  quantity: number;
-  refills: number;
-}
-
-export interface Prescription {
-  _id: string;
-  patientId: Patient;
-  diagnosis: string;
-  medications: Medication[];
-  notes: string;
-  startDate: string;
-  endDate: string;
-  status: 'ACTIVE' | 'COMPLETED' | 'CANCELLED';
-  createdAt: string;
-  updatedAt: string;
-}
-
-// Appointment Interface (Missing from original)
-export interface Appointment {
-  _id: string;
-  patientId: Patient;
-  doctorId: string;
-  date: string;
-  time: string;
-  duration: number;
-  type: 'CONSULTATION' | 'FOLLOW_UP' | 'CHECKUP' | 'EMERGENCY';
-  status: 'SCHEDULED' | 'CONFIRMED' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW';
-  reason: string;
-  notes?: string;
-  createdAt: string;
-  updatedAt: string;
-}
-
-// Filter Interfaces
-export interface RecordFilters {
-  recordType: string;
-  status: string;
-  patient: string;
-  dateRange: {
-    start: string;
-    end: string;
-  };
-}
-
-export interface PrescriptionFilters {
-  status: string;
-  patient: string;
-  dateRange: {
-    start: string;
-    end: string;
-  };
-}
-
-export interface AppointmentFilters {
-  status: string;
-  patient: string;
-  dateRange: {
-    start: string;
-    end: string;
-  };
-  type: string;
-}
-
-// Stats Interfaces
+// Doctor Statistics
 export interface DoctorStats {
   totalPatients: number;
   totalAppointments: number;
   upcomingAppointments: number;
+  todayAppointments?: number;
+  completedAppointments?: number;
   averageRating: number;
   totalRatings?: number;
   recentRecords?: number;
-  todayAppointments?: number;
 }
 
-export interface RecordStats {
-  total: number;
-  consultations: number;
-  labResults: number;
-  imaging: number;
-  prescriptions: number;
-  active: number;
-  completed: number;
+// Constants
+export const SPECIALIZATIONS = [
+  'Cardiology',
+  'Dermatology',
+  'Endocrinology',
+  'Gastroenterology',
+  'General Practice',
+  'Neurology',
+  'Obstetrics & Gynecology',
+  'Oncology',
+  'Ophthalmology',
+  'Orthopedics',
+  'Pediatrics',
+  'Psychiatry',
+  'Radiology',
+  'Surgery',
+  'Urology',
+] as const;
+
+export const DEPARTMENTS = [
+  'Emergency',
+  'Outpatient',
+  'Inpatient',
+  'Surgery',
+  'Pediatrics',
+  'Maternity',
+  'Intensive Care',
+  'Radiology',
+  'Laboratory',
+  'Pharmacy',
+] as const;
+
+export const DAYS_OF_WEEK = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+] as const;
+
+// Type guards
+export function isDoctorUser(user: any): user is DoctorUser {
+  return user && typeof user === 'object' && 'name' in user && 'email' in user;
 }
 
-export interface PatientStats {
-  total: number;
-  male: number;
-  female: number;
-  other: number;
-  recent: number;
-  adults: number;
-  children: number;
+export function hasDoctorProfile(doctor: any): doctor is DoctorDocument {
+  return doctor && typeof doctor === 'object' && 'profile' in doctor;
 }
 
-export interface AppointmentStats {
-  total: number;
-  scheduled: number;
-  completed: number;
-  cancelled: number;
-  noShow: number;
-  upcoming: number;
-}
+// Helper function to transform doctor data
+export function transformDoctorData(doc: any): DoctorProfile {
+  const user = isDoctorUser(doc.user) ? doc.user : null;
+  const profile = doc.profile || {};
 
-// Utility Interfaces
-export interface Message {
-  type: 'success' | 'error' | '';
-  content: string;
-}
+  // Transform availability to both formats
+  const availability = profile.availability;
+  const availableHours = availability
+    ? {
+        days: availability.days || [],
+        start: availability.startTime || '',
+        end: availability.endTime || '',
+      }
+    : undefined;
 
-export interface ApiResponse<T> {
-  success: boolean;
-  data: T;
-  message?: string;
-  pagination?: {
-    page: number;
-    limit: number;
-    total: number;
-    pages: number;
+  return {
+    _id: doc._id?.toString() || doc.id?.toString() || '',
+    id: doc._id?.toString() || doc.id?.toString() || '',
+    name: user?.name || '',
+    email: user?.email || '',
+    phone: user?.phone || '',
+    image: user?.image,
+    specialization: profile.specialization || '',
+    department: profile.department || '',
+    licenseNumber: profile.licenseNumber || '',
+    licenseExpiry: profile.licenseExpiry,
+    hospital: profile.hospitalAffiliation || 'Not specified',
+    hospitalAffiliation: profile.hospitalAffiliation,
+    experience: profile.experience || 0,
+    consultationFee: profile.consultationFee || 0,
+    qualifications: profile.qualifications || [],
+    languages: profile.languages || [],
+    services: profile.services || [],
+    awards: profile.awards || [],
+    publications: profile.publications || [],
+    isVerified: profile.isVerified || false,
+    rating: profile.rating || { average: 0, count: 0 },
+    availability: availability,
+    availableHours: availableHours,
   };
+}
+
+// Helper to get availability display text
+export function getAvailabilityText(doctor: DoctorProfile): {
+  days: string;
+  timeRange: string;
+} {
+  const availability = doctor.availableHours || doctor.availability;
+
+  if (!availability) {
+    return {
+      days: 'Not specified',
+      timeRange: 'Not specified',
+    };
+  }
+
+  const days =
+    Array.isArray(availability.days) && availability.days.length > 0
+      ? availability.days.join(', ')
+      : 'Not specified';
+
+  const start =
+    (availability as any).start || (availability as any).startTime || '';
+  const end = (availability as any).end || (availability as any).endTime || '';
+  const timeRange = start && end ? `${start} - ${end}` : 'Not specified';
+
+  return { days, timeRange };
 }

@@ -16,8 +16,8 @@
     "plugins": [{ "name": "next" }],
     "paths": {
       "@/*": ["./src/*"]
-    },
-    "types": ["jest", "@testing-library/jest-dom", "node"]
+    }
+
   },
   "include": [
     "next-env.d.ts",

@@ -2,25 +2,25 @@
 import { Schema, model, models, Document, Types, Model } from 'mongoose';
 
 export interface IAddress {
-  street: string;
-  city: string;
-  state: string;
-  zipCode: string;
-  country: string;
+  street?: string;
+  city?: string;
+  state?: string;
+  zipCode?: string;
+  country?: string;
 }
 
 export interface IEmergencyContact {
-  name: string;
-  phone: string;
-  relationship: string;
+  name?: string;
+  phone?: string;
+  relationship?: string;
   email?: string;
 }
 
 export interface IInsurance {
-  provider: string;
-  policyNumber: string;
+  provider?: string;
+  policyNumber?: string;
   groupNumber?: string;
-  validUntil: Date;
+  validUntil?: Date;
 }
 
 export interface IPatient {
@@ -41,7 +41,7 @@ export interface IPatient {
   height?: number;
   weight?: number;
   isActive?: boolean;
-  createdBy?: Types.ObjectId; // Reference to User who created this patient
+  createdBy?: Types.ObjectId;
   lastVisit?: Date;
   maritalStatus?: 'SINGLE' | 'MARRIED' | 'DIVORCED' | 'WIDOWED';
   occupation?: string;
@@ -49,6 +49,7 @@ export interface IPatient {
 }
 
 export interface IPatientDocument extends IPatient, Document {
+  user: Types.ObjectId;
   _id: Types.ObjectId;
   createdAt: Date;
   updatedAt: Date;
@@ -89,7 +90,9 @@ export interface IPatientDocument extends IPatient, Document {
   };
 }
 
-interface IPatientModel extends Model<IPatientDocument> {
+// REMOVE THE DUPLICATE INTERFACE FROM INSIDE getPatientStats METHOD!
+// KEEP ONLY THIS ONE INTERFACE DEFINITION
+export interface IPatientModel extends Model<IPatientDocument> {
   // Basic queries
   findActivePatients(): Promise<IPatientDocument[]>;
   findByEmail(email: string): Promise<IPatientDocument | null>;
@@ -106,7 +109,7 @@ interface IPatientModel extends Model<IPatientDocument> {
     adults: number;
     children: number;
     seniors: number;
-    recent: number; // Patients created in last 30 days
+    recent: number;
     withInsurance: number;
     insuranceExpiring: number;
   }>;
@@ -171,7 +174,7 @@ const InsuranceSchema = new Schema<IInsurance>(
     groupNumber: { type: String, trim: true, default: '' },
     validUntil: {
       type: Date,
-      default: () => new Date(Date.now() + 365 * 24 * 60 * 60 * 1000), // 1 year from now
+      default: () => new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
     },
   },
   { _id: false }
@@ -194,7 +197,7 @@ const PatientSchema = new Schema<IPatientDocument, IPatientModel>(
     email: {
       type: String,
       required: [true, 'Email is required'],
-      unique: true, // This automatically creates the index - NO NEED FOR EXPLICIT INDEX
+      unique: true,
       lowercase: true,
       trim: true,
       match: [
@@ -211,7 +214,7 @@ const PatientSchema = new Schema<IPatientDocument, IPatientModel>(
     nic: {
       type: String,
       required: [true, 'NIC is required'],
-      unique: true, // This automatically creates the index - NO NEED FOR EXPLICIT INDEX
+      unique: true,
       trim: true,
       uppercase: true,
       match: [/^[0-9]{9}[VX]|[0-9]{12}$/, 'Please enter a valid NIC'],
@@ -349,6 +352,10 @@ PatientSchema.virtual('isInsuranceValid').get(function (
   this: IPatientDocument
 ) {
   return !this.isInsuranceExpired();
+});
+
+PatientSchema.virtual('nextAppointment').get(function (this: IPatientDocument) {
+  return undefined;
 });
 
 // Instance Methods
@@ -607,6 +614,8 @@ PatientSchema.statics.getPatientStats = async function () {
     },
   ]);
 
+  // REMOVED THE DUPLICATE INTERFACE DEFINITION FROM HERE!
+
   const result = {
     total: stats[0]?.total[0]?.count || 0,
     active: stats[0]?.active[0]?.count || 0,
@@ -771,7 +780,7 @@ PatientSchema.statics.getAllergyStatistics = async function () {
     { $unwind: '$allergies' },
     { $group: { _id: '$allergies', count: { $sum: 1 } } },
     { $sort: { count: -1 } },
-    { $limit: 20 }, // Top 20 most common allergies
+    { $limit: 20 },
   ]);
 
   return stats.map((item: any) => ({
@@ -780,8 +789,7 @@ PatientSchema.statics.getAllergyStatistics = async function () {
   }));
 };
 
-// Indexes - REMOVED duplicate indexes for email and nic
-// The unique: true in field definitions automatically creates indexes
+// Indexes
 PatientSchema.index({ isActive: 1 });
 PatientSchema.index({ firstName: 1, lastName: 1 });
 PatientSchema.index({ createdAt: -1 });
@@ -803,12 +811,10 @@ PatientSchema.index({
 
 // Middleware
 PatientSchema.pre('save', function (next) {
-  // Ensure NIC is uppercase
   if (this.nic) {
     this.nic = this.nic.toUpperCase();
   }
 
-  // Ensure nested objects exist
   if (!this.address) {
     this.address = {
       street: '',
@@ -820,7 +826,12 @@ PatientSchema.pre('save', function (next) {
   }
 
   if (!this.emergencyContact) {
-    this.emergencyContact = { name: '', phone: '', relationship: '' };
+    this.emergencyContact = {
+      name: '',
+      phone: '',
+      email: '',
+      relationship: '',
+    };
   }
 
   if (!this.insurance) {
@@ -845,7 +856,6 @@ PatientSchema.pre('findOneAndUpdate', function (next) {
   next();
 });
 
-// Validation for unique email and NIC
 PatientSchema.post(
   'save',
   function (error: any, doc: IPatientDocument, next: any) {

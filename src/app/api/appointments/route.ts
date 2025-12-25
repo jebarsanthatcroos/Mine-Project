@@ -10,12 +10,14 @@ import { authOptions } from '@/app/api/auth/[...nextauth]/route';
 let Appointment: any;
 let Patient: any;
 let Doctor: any;
+let User: any;
 
 try {
   Appointment =
     mongoose.models.Appointment || require('@/models/Appointment').default;
   Patient = mongoose.models.Patient || require('@/models/Patient').default;
   Doctor = mongoose.models.Doctor || require('@/models/Doctor').default;
+  User = mongoose.models.User || require('@/models/User').default;
 } catch (error) {
   console.error('Error loading models:', error);
 }
@@ -34,11 +36,15 @@ export async function GET(request: NextRequest) {
     if (!Doctor) {
       Doctor = require('@/models/Doctor').default;
     }
+    if (!User) {
+      User = require('@/models/User').default;
+    }
 
     console.log('Models loaded:', {
       Appointment: !!Appointment,
       Patient: !!Patient,
       Doctor: !!Doctor,
+      User: !!User,
       registeredModels: Object.keys(mongoose.models),
     });
 
@@ -58,22 +64,69 @@ export async function GET(request: NextRequest) {
     const limit = parseInt(searchParams.get('limit') || '100');
     const page = parseInt(searchParams.get('page') || '1');
 
+    // Convert session user ID to ObjectId
+    const userObjectId = new mongoose.Types.ObjectId(session.user.id);
+
+    console.log('Session user ID:', session.user.id);
+    console.log('Converted to ObjectId:', userObjectId);
+
+    // Get user role
+    const user = await User.findById(userObjectId).select('role').lean();
+
+    console.log('User role:', user?.role);
+
+    if (!user) {
+      return NextResponse.json(
+        { success: false, message: 'User not found' },
+        { status: 404 }
+      );
+    }
+
+    // Build base query
     const query: any = {
       isActive: true,
     };
 
-    const sampleAppointment = await Appointment.findOne({
-      $or: [{ doctor: session.user.id }, { pharmacist: session.user.id }],
-    }).lean();
+    // Role-based query logic
+    if (user.role === 'ADMIN' || user.role === 'RECEPTIONIST') {
+      // ADMIN and RECEPTIONIST can see all appointments
+      console.log('Admin/Receptionist access - fetching all appointments');
+    } else if (user.role === 'DOCTOR') {
+      // DOCTOR can only see their own appointments
+      const doctorDoc = await Doctor.findOne({ user: userObjectId }).lean();
 
-    if (sampleAppointment?.doctor) {
-      query.doctor = session.user.id;
-    } else if (sampleAppointment?.pharmacist) {
-      query.pharmacist = session.user.id;
+      console.log('Doctor document found:', doctorDoc);
+
+      if (!doctorDoc) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: 'Doctor profile not found for this user',
+            debug: {
+              userId: session.user.id,
+              userObjectId: userObjectId.toString(),
+            },
+          },
+          { status: 404 }
+        );
+      }
+
+      const doctorId = doctorDoc._id;
+      console.log('Doctor ID to query:', doctorId);
+
+      query.$or = [{ doctor: doctorId }, { pharmacist: userObjectId }];
     } else {
-      query.doctor = session.user.id;
+      // Other roles don't have access
+      return NextResponse.json(
+        {
+          success: false,
+          message: 'Insufficient permissions to view appointments',
+        },
+        { status: 403 }
+      );
     }
 
+    // Apply filters
     if (status && status !== 'all') {
       query.status = status.toUpperCase();
     }
@@ -97,11 +150,10 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    console.log('Query:', query);
+    console.log('Final query:', JSON.stringify(query, null, 2));
 
     const skip = (page - 1) * limit;
 
-    // FIXED: Now populating doctor data
     const [appointments, total] = await Promise.all([
       Appointment.find(query)
         .populate({
@@ -133,7 +185,6 @@ export async function GET(request: NextRequest) {
       console.log('Sample appointment doctor data:', appointments[0].doctor);
     }
 
-    // FIXED: Format with proper doctor data
     const formattedAppointments = appointments.map((apt: any) => {
       const patientData = apt.patient
         ? {

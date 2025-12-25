@@ -1,3 +1,5 @@
+/* eslint-disable no-undef */
+import { DoctorProfile } from '@/types/booking';
 export interface IAddress {
   street: string;
   city: string;
@@ -59,18 +61,11 @@ export interface AppointmentFormData {
   notes: string;
 }
 
-export interface Doctor {
-  _id: string;
-  firstName: string;
-  lastName: string;
-  specialty: string;
-}
-
 export interface Appointment {
   _id: string;
   id: string;
-  patient: Patient;
-  doctor: Doctor;
+  patient: Patient; // Assuming Patient interface is defined elsewhere
+  doctor: DoctorProfile; // Use DoctorProfile from booking.ts
   appointmentDate: string;
   appointmentTime: string;
   duration: number;
@@ -131,8 +126,8 @@ export interface TimeRange {
 export interface Appointments {
   _id: string;
   id: string;
-  patient: Patient;
-  doctor: Doctor;
+  patient: Patient; // Assuming Patient interface is defined elsewhere
+  doctor: DoctorProfile; // Use DoctorProfile from booking.ts
   appointmentDate: string;
   appointmentTime: string;
   duration: number;
@@ -154,3 +149,26 @@ export interface Appointments {
   diagnosis?: string;
   prescription?: string;
 }
+
+export interface DoctorInfo {
+  _id: string;
+  name: string;
+  email: string;
+  phone: string;
+  specialization: string;
+  department: string;
+  hospital: string;
+}
+
+export interface StatusConfig {
+  bg: string;
+  text: string;
+  icon: React.ComponentType<{ className?: string }>;
+}
+
+export type StatusType =
+  | 'SCHEDULED'
+  | 'CONFIRMED'
+  | 'COMPLETED'
+  | 'CANCELLED'
+  | 'NO_SHOW';

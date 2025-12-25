@@ -9,13 +9,115 @@ import { authOptions } from '@/app/api/auth/[...nextauth]/route';
 // Import models
 let Appointment: any;
 let Patient: any;
+let Doctor: any;
+let User: any;
 
 try {
   Appointment =
     mongoose.models.Appointment || require('@/models/Appointment').default;
   Patient = mongoose.models.Patient || require('@/models/Patient').default;
+  Doctor = mongoose.models.Doctor || require('@/models/Doctor').default;
+  User = mongoose.models.User || require('@/models/User').default;
 } catch (error) {
   console.error('Error loading models:', error);
+}
+
+// Helper function to check access
+async function checkAppointmentAccess(
+  userId: string,
+  appointment: any
+): Promise<{ hasAccess: boolean; role: string }> {
+  const user = await User.findById(userId).select('role').lean();
+
+  if (!user) {
+    return { hasAccess: false, role: '' };
+  }
+
+  // ADMIN and RECEPTIONIST have access to all appointments
+  if (user.role === 'ADMIN' || user.role === 'RECEPTIONIST') {
+    return { hasAccess: true, role: user.role };
+  }
+
+  // DOCTOR - check if they own this appointment
+  if (user.role === 'DOCTOR') {
+    const doctorDoc = await Doctor.findOne({ user: userId }).lean();
+    if (!doctorDoc) {
+      return { hasAccess: false, role: user.role };
+    }
+
+    const doctorId = appointment.doctor?.toString();
+    const userDoctorId = doctorDoc._id.toString();
+
+    if (doctorId === userDoctorId) {
+      return { hasAccess: true, role: user.role };
+    }
+  }
+
+  // Check if user is pharmacist for this appointment
+  const pharmacistId = appointment.pharmacist?.toString();
+  if (pharmacistId === userId) {
+    return { hasAccess: true, role: user.role || 'PHARMACIST' };
+  }
+
+  return { hasAccess: false, role: user.role || '' };
+}
+
+// Helper function to format doctor data
+function formatDoctorData(doctor: any): any {
+  if (!doctor) return null;
+
+  // If doctor is just a string ID
+  if (typeof doctor === 'string') {
+    return null;
+  }
+
+  // If doctor document with user reference and profile
+  if (doctor.user && doctor.profile) {
+    // Transform availability structure to match frontend expectations
+    const availableHours = doctor.profile?.availability
+      ? {
+          days: doctor.profile.availability.days || [],
+          start: doctor.profile.availability.startTime || '',
+          end: doctor.profile.availability.endTime || '',
+        }
+      : null;
+
+    return {
+      _id: doctor._id?.toString() || '',
+      id: doctor._id?.toString() || '',
+      name: doctor.user?.name || '',
+      email: doctor.user?.email || '',
+      phone: doctor.user?.phone || '',
+      specialization: doctor.profile?.specialization || '',
+      department: doctor.profile?.department || '',
+      hospital: doctor.profile?.hospitalAffiliation || '',
+      hospitalAffiliation: doctor.profile?.hospitalAffiliation || '',
+      experience: doctor.profile?.experience || 0,
+      consultationFee: doctor.profile?.consultationFee || 0,
+      licenseNumber: doctor.profile?.licenseNumber || '',
+      qualifications: doctor.profile?.qualifications || [],
+      languages: doctor.profile?.languages || [],
+      services: doctor.profile?.services || [],
+      awards: doctor.profile?.awards || [],
+      publications: doctor.profile?.publications || [],
+      availableHours: availableHours,
+      availability: doctor.profile?.availability || null,
+      rating: doctor.profile?.rating || null,
+      isVerified: doctor.profile?.isVerified || false,
+    };
+  }
+
+  // Fallback for incomplete data
+  return {
+    _id: doctor._id?.toString() || '',
+    id: doctor._id?.toString() || '',
+    name: 'Unknown',
+    email: '',
+    phone: '',
+    specialization: '',
+    department: '',
+    hospital: '',
+  };
 }
 
 // GET - Fetch single appointment by ID
@@ -32,6 +134,12 @@ export async function GET(
     }
     if (!Patient) {
       Patient = require('@/models/Patient').default;
+    }
+    if (!Doctor) {
+      Doctor = require('@/models/Doctor').default;
+    }
+    if (!User) {
+      User = require('@/models/User').default;
     }
 
     const session = await getServerSession(authOptions);
@@ -53,7 +161,7 @@ export async function GET(
       );
     }
 
-    // Fetch appointment
+    // Fetch appointment with full doctor population
     const appointment = await Appointment.findOne({
       _id: id,
       isActive: true,
@@ -61,7 +169,18 @@ export async function GET(
       .populate({
         path: 'patient',
         model: 'Patient',
-        select: 'firstName lastName email phone nic dateOfBirth gender address',
+        select:
+          'firstName lastName email phone nic dateOfBirth gender address bloodType allergies medications',
+      })
+      .populate({
+        path: 'doctor',
+        model: 'Doctor',
+        select: 'user profile',
+        populate: {
+          path: 'user',
+          model: 'User',
+          select: 'name email phone',
+        },
       })
       .lean()
       .exec();
@@ -73,19 +192,20 @@ export async function GET(
       );
     }
 
-    // Verify user has access to this appointment
-    const doctorId = appointment.doctor?.toString();
-    const pharmacistId = appointment.pharmacist?.toString();
-    const userId = session.user.id;
+    // Check access permissions
+    const { hasAccess } = await checkAppointmentAccess(
+      session.user.id,
+      appointment
+    );
 
-    if (doctorId !== userId && pharmacistId !== userId) {
+    if (!hasAccess) {
       return NextResponse.json(
         { success: false, message: 'Unauthorized access to this appointment' },
         { status: 403 }
       );
     }
 
-    // Format appointment
+    // Format appointment with properly structured doctor data
     const formattedAppointment = {
       _id: appointment._id?.toString() || '',
       patient: appointment.patient
@@ -99,9 +219,12 @@ export async function GET(
             dateOfBirth: appointment.patient.dateOfBirth || null,
             gender: appointment.patient.gender || '',
             address: appointment.patient.address || null,
+            bloodType: appointment.patient.bloodType || '',
+            allergies: appointment.patient.allergies || [],
+            medications: appointment.patient.medications || [],
           }
         : null,
-      doctor: appointment.doctor?.toString() || '',
+      doctor: formatDoctorData(appointment.doctor),
       pharmacist: appointment.pharmacist?.toString() || null,
       appointmentDate: appointment.appointmentDate
         ? new Date(appointment.appointmentDate).toISOString().split('T')[0]
@@ -161,6 +284,12 @@ export async function PATCH(
     if (!Appointment) {
       Appointment = require('@/models/Appointment').default;
     }
+    if (!Doctor) {
+      Doctor = require('@/models/Doctor').default;
+    }
+    if (!User) {
+      User = require('@/models/User').default;
+    }
 
     const session = await getServerSession(authOptions);
 
@@ -184,7 +313,7 @@ export async function PATCH(
     // Parse request body
     const body = await _request.json();
 
-    // Check if appointment exists and user has access
+    // Check if appointment exists
     const existingAppointment = await Appointment.findOne({
       _id: id,
       isActive: true,
@@ -197,19 +326,20 @@ export async function PATCH(
       );
     }
 
-    // Verify user has access
-    const doctorId = existingAppointment.doctor?.toString();
-    const pharmacistId = existingAppointment.pharmacist?.toString();
-    const userId = session.user.id;
+    // Check access permissions
+    const { hasAccess } = await checkAppointmentAccess(
+      session.user.id,
+      existingAppointment
+    );
 
-    if (doctorId !== userId && pharmacistId !== userId) {
+    if (!hasAccess) {
       return NextResponse.json(
         { success: false, message: 'Unauthorized access to this appointment' },
         { status: 403 }
       );
     }
 
-    // Prepare update data - only include fields that are provided
+    // Prepare update data
     const updateData: any = {
       updatedAt: new Date(),
     };
@@ -289,7 +419,18 @@ export async function PATCH(
       .populate({
         path: 'patient',
         model: 'Patient',
-        select: 'firstName lastName email phone nic dateOfBirth gender address',
+        select:
+          'firstName lastName email phone nic dateOfBirth gender address bloodType allergies medications',
+      })
+      .populate({
+        path: 'doctor',
+        model: 'Doctor',
+        select: 'user profile',
+        populate: {
+          path: 'user',
+          model: 'User',
+          select: 'name email phone',
+        },
       })
       .lean()
       .exec();
@@ -301,7 +442,7 @@ export async function PATCH(
       );
     }
 
-    // Format response
+    // Format response with properly structured doctor data
     const formattedAppointment = {
       _id: updatedAppointment._id?.toString() || '',
       patient: updatedAppointment.patient
@@ -315,9 +456,12 @@ export async function PATCH(
             dateOfBirth: updatedAppointment.patient.dateOfBirth || null,
             gender: updatedAppointment.patient.gender || '',
             address: updatedAppointment.patient.address || null,
+            bloodType: updatedAppointment.patient.bloodType || '',
+            allergies: updatedAppointment.patient.allergies || [],
+            medications: updatedAppointment.patient.medications || [],
           }
         : null,
-      doctor: updatedAppointment.doctor?.toString() || '',
+      doctor: formatDoctorData(updatedAppointment.doctor),
       pharmacist: updatedAppointment.pharmacist?.toString() || null,
       appointmentDate: updatedAppointment.appointmentDate
         ? new Date(updatedAppointment.appointmentDate)
@@ -380,6 +524,12 @@ export async function DELETE(
     if (!Appointment) {
       Appointment = require('@/models/Appointment').default;
     }
+    if (!Doctor) {
+      Doctor = require('@/models/Doctor').default;
+    }
+    if (!User) {
+      User = require('@/models/User').default;
+    }
 
     const session = await getServerSession(authOptions);
 
@@ -400,7 +550,7 @@ export async function DELETE(
       );
     }
 
-    // Check if appointment exists and user has access
+    // Check if appointment exists
     const existingAppointment = await Appointment.findOne({
       _id: id,
       isActive: true,
@@ -413,12 +563,13 @@ export async function DELETE(
       );
     }
 
-    // Verify user has access
-    const doctorId = existingAppointment.doctor?.toString();
-    const pharmacistId = existingAppointment.pharmacist?.toString();
-    const userId = session.user.id;
+    // Check access permissions
+    const { hasAccess } = await checkAppointmentAccess(
+      session.user.id,
+      existingAppointment
+    );
 
-    if (doctorId !== userId && pharmacistId !== userId) {
+    if (!hasAccess) {
       return NextResponse.json(
         { success: false, message: 'Unauthorized access to this appointment' },
         { status: 403 }
