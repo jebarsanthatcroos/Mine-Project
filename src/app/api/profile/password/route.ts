@@ -5,7 +5,8 @@ import User from '@/models/User';
 import { authOptions } from '@/app/api/auth/[...nextauth]/route';
 import bcrypt from 'bcryptjs';
 
-export async function PUT(request: NextRequest) {
+// POST - Delete account (requires password confirmation)
+export async function POST(_req: NextRequest) {
   try {
     const session = await getServerSession(authOptions);
 
@@ -16,28 +17,24 @@ export async function PUT(request: NextRequest) {
       );
     }
 
-    const { currentPassword, newPassword } = await request.json();
+    const body = await _req.json();
+    const { password, confirmText } = body;
 
-    if (!currentPassword || !newPassword) {
+    // Require confirmation text
+    if (confirmText !== 'DELETE') {
       return NextResponse.json(
         {
           success: false,
-          error: 'Current password and new password are required',
+          error: 'Please type DELETE to confirm account deletion',
         },
-        { status: 400 }
-      );
-    }
-
-    if (newPassword.length < 8) {
-      return NextResponse.json(
-        { success: false, error: 'New password must be at least 8 characters' },
         { status: 400 }
       );
     }
 
     await connectDB();
 
-    const user = await User.findById(session.user.id);
+    const user = await User.findById(session.user.id).select('+password');
+
     if (!user) {
       return NextResponse.json(
         { success: false, error: 'User not found' },
@@ -45,27 +42,41 @@ export async function PUT(request: NextRequest) {
       );
     }
 
-    const isCurrentPasswordValid = await bcrypt.compare(
-      currentPassword,
-      user.password
-    );
-    if (!isCurrentPasswordValid) {
-      return NextResponse.json(
-        { success: false, error: 'Current password is incorrect' },
-        { status: 400 }
-      );
+    // Verify password if user has one (not OAuth)
+    if (user.password) {
+      if (!password) {
+        return NextResponse.json(
+          { success: false, error: 'Password is required' },
+          { status: 400 }
+        );
+      }
+
+      const isPasswordValid = await bcrypt.compare(password, user.password);
+
+      if (!isPasswordValid) {
+        return NextResponse.json(
+          { success: false, error: 'Incorrect password' },
+          { status: 401 }
+        );
+      }
     }
-    const hashedPassword = await bcrypt.hash(newPassword, 12);
-    await User.findByIdAndUpdate(session.user.id, {
-      $set: { password: hashedPassword },
-    });
+
+    // Soft delete - mark as inactive instead of hard delete
+    // You can change this to hard delete if needed
+    user.isActive = false;
+    user.email = `deleted_${user._id}@deleted.com`; // Prevent email conflicts
+    user.updatedAt = new Date();
+    await user.save();
+
+    // For hard delete, uncomment this:
+    // await User.findByIdAndDelete(session.user.id);
 
     return NextResponse.json({
       success: true,
-      message: 'Password updated successfully',
+      message: 'Account deleted successfully',
     });
   } catch (error) {
-    console.error('Error updating password:', error);
+    console.error('Delete account error:', error);
     return NextResponse.json(
       { success: false, error: 'Internal server error' },
       { status: 500 }

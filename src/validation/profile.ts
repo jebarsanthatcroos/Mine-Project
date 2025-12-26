@@ -49,6 +49,12 @@ export const profileBaseSchema = z.object({
     .max(1000, 'Bio must be less than 1000 characters')
     .optional()
     .or(z.literal('')),
+  nic: z
+    .string()
+    .min(9, 'NIC must be at least 9 characters')
+    .max(12, 'NIC must be less than 12 characters')
+    .optional()
+    .or(z.literal('')),
 });
 
 // Role-specific schemas

@@ -34,6 +34,7 @@ export async function GET() {
         id: user._id.toString(),
         name: user.name,
         email: user.email,
+        nic: user.nic,
         image: user.image,
         phone: user.phone,
         department: user.department,

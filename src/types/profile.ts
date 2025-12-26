@@ -25,6 +25,7 @@ export interface NotificationPreferences {
 
 // Base User Profile Type
 export interface UserProfile {
+  nic: string;
   id: string;
   name: string;
   email: string;
