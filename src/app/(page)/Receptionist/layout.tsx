@@ -1,16 +1,14 @@
-/* eslint-disable no-undef */
-import type { Metadata } from 'next';
-
-import Footer from '@/components/Footer';
+import React from 'react';
 import Navbar from '@/components/Navbar/Navbar';
+import Footer from '@/components/Footer';
 
-export const metadata: Metadata = {
-  title: 'Receptionist Management System',
+export const metadata = {
+  title: 'Receptionist Dashboard - EC-HLP',
   description:
-    'Manage patient appointments, records, and front desk operations efficiently',
+    'Receptionist dashboard for  Eastern Central  HOSPITAL|LABOTATORY|PHARMACY management system',
 };
 
-export default function ReceptionistSidebarLayout({
+export default function receptionistLayout({
   children,
 }: {
   children: React.ReactNode;
@@ -18,16 +16,10 @@ export default function ReceptionistSidebarLayout({
   return (
     <>
       <Navbar />
-
-      <div className='flex h-screen bg-gray-50'>
-        <div className='flex-1 flex flex-col overflow-hidden pt-6'>
-          <main className='flex-1 overflow-auto w-full pt-6  '>
-            {children}
-
-            <Footer />
-          </main>
-        </div>
+      <div className='py-6'>
+        <div className='mx-auto px-4 sm:px-6 md:px-8'>{children}</div>
       </div>
+      <Footer />
     </>
   );
 }

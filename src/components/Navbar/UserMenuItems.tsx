@@ -22,6 +22,8 @@ import {
   FiPhoneCall,
   FiBarChart2,
 } from 'react-icons/fi';
+import { FaHospitalUser } from 'react-icons/fa6';
+import { FaUserMd } from 'react-icons/fa';
 import Image from 'next/image';
 import RoleBadge from './RoleBadge';
 
@@ -139,6 +141,17 @@ export default function UserMenuItems({
         name: 'Departments',
         href: '/dashboard/admin/departments',
         icon: FiHome,
+      },
+      {
+        name: 'Receptionist',
+        href: '/receptionist',
+        icon: FaHospitalUser,
+      },
+
+      {
+        name: 'Doctor',
+        href: '/doctors',
+        icon: FaUserMd,
       },
     ],
     STAFF: [

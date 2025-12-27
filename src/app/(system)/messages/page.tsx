@@ -87,7 +87,7 @@ export default function MessagesPage() {
           animate={{ opacity: 1, y: 0 }}
           className='bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden'
         >
-          <div className='grid grid-cols-1 md:grid-cols-3 h-[600px]'>
+          <div className='grid grid-cols-1 md:grid-cols-3 h-150'>
             {/* Conversations List */}
             <div className='border-r border-gray-200'>
               <div className='p-4 border-b border-gray-200'>
@@ -139,7 +139,7 @@ export default function MessagesPage() {
                               <p className='text-sm font-medium text-gray-900'>
                                 Conversation
                               </p>
-                              <p className='text-xs text-gray-500 truncate max-w-[150px]'>
+                              <p className='text-xs text-gray-500 truncate max-w-37.5'>
                                 {conversation.lastMessage?.content ||
                                   'No messages yet'}
                               </p>

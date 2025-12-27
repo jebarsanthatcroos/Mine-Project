@@ -24,29 +24,34 @@ export async function GET(request: NextRequest) {
     // }
 
     const { searchParams } = new URL(request.url);
-    const limit = parseInt(searchParams.get('limit') || '50');
-    const search = searchParams.get('search');
+
+    // Extract pagination parameters
+    const page = parseInt(searchParams.get('page') || '1');
+    const limit = parseInt(searchParams.get('limit') || '10');
+    const search = searchParams.get('search') || '';
+    const sortBy = searchParams.get('sortBy') || 'createdAt';
+    const sortOrder = searchParams.get('sortOrder') || 'desc';
+
+    // Other filters
     const specialization = searchParams.get('specialization');
     const department = searchParams.get('department');
     const isVerified = searchParams.get('isVerified');
     const day = searchParams.get('day');
     const topRated = searchParams.get('topRated');
 
+    // Calculate skip for pagination
+    const skip = (page - 1) * limit;
+
+    // Handle special queries
     if (topRated === 'true') {
       const doctors = await (Doctor as IDoctorModel).findTopRated(limit);
       return NextResponse.json({
         success: true,
         count: doctors.length,
-        data: doctors.map((doctor: any) => ({
-          id: doctor._id.toString(),
-          user: doctor.user,
-          profile: doctor.profile,
-          appointments: doctor.appointments,
-          patients: doctor.patients,
-          schedules: doctor.schedules,
-          createdAt: doctor.createdAt,
-          updatedAt: doctor.updatedAt,
-        })),
+        data: doctors.map((doctor: any) => formatDoctorResponse(doctor)),
+        page,
+        limit,
+        totalPages: Math.ceil(doctors.length / limit),
       });
     }
 
@@ -58,16 +63,10 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({
         success: true,
         count: doctors.length,
-        data: doctors.map((doctor: any) => ({
-          id: doctor._id.toString(),
-          user: doctor.user,
-          profile: doctor.profile,
-          appointments: doctor.appointments,
-          patients: doctor.patients,
-          schedules: doctor.schedules,
-          createdAt: doctor.createdAt,
-          updatedAt: doctor.updatedAt,
-        })),
+        data: doctors.map((doctor: any) => formatDoctorResponse(doctor)),
+        page,
+        limit,
+        totalPages: Math.ceil(doctors.length / limit),
       });
     }
 
@@ -81,27 +80,31 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({
         success: true,
         count: doctors.length,
-        data: doctors.map((doctor: any) => ({
-          id: doctor._id.toString(),
-          user: doctor.user,
-          profile: doctor.profile,
-          appointments: doctor.appointments,
-          patients: doctor.patients,
-          schedules: doctor.schedules,
-          createdAt: doctor.createdAt,
-          updatedAt: doctor.updatedAt,
-        })),
+        data: doctors.map((doctor: any) => formatDoctorResponse(doctor)),
+        page,
+        limit,
+        totalPages: Math.ceil(doctors.length / limit),
       });
     }
 
+    // Build query for regular doctor listing
     const query: any = {};
 
     if (search) {
+      // Search in user name, email, specialization, or department
       const users = await User.find({
-        name: { $regex: search, $options: 'i' },
+        $or: [
+          { name: { $regex: search, $options: 'i' } },
+          { email: { $regex: search, $options: 'i' } },
+        ],
       }).select('_id');
       const userIds = users.map(u => u._id);
-      query.user = { $in: userIds };
+
+      query.$or = [
+        { user: { $in: userIds } },
+        { 'profile.specialization': { $regex: search, $options: 'i' } },
+        { 'profile.department': { $regex: search, $options: 'i' } },
+      ];
     }
 
     if (department) {
@@ -112,27 +115,47 @@ export async function GET(request: NextRequest) {
       query['profile.isVerified'] = isVerified === 'true';
     }
 
+    // Determine sort order
+    const sort: any = {};
+    if (sortBy === 'name') {
+      sort['user.name'] = sortOrder === 'asc' ? 1 : -1;
+    } else if (sortBy === 'email') {
+      sort['user.email'] = sortOrder === 'asc' ? 1 : -1;
+    } else if (sortBy === 'specialization') {
+      sort['profile.specialization'] = sortOrder === 'asc' ? 1 : -1;
+    } else if (sortBy === 'department') {
+      sort['profile.department'] = sortOrder === 'asc' ? 1 : -1;
+    } else if (sortBy === 'experience') {
+      sort['profile.experience'] = sortOrder === 'asc' ? 1 : -1;
+    } else if (sortBy === 'consultationFee') {
+      sort['profile.consultationFee'] = sortOrder === 'asc' ? 1 : -1;
+    } else if (sortBy === 'rating') {
+      sort['profile.rating.average'] = sortOrder === 'asc' ? 1 : -1;
+    } else {
+      sort[sortBy] = sortOrder === 'asc' ? 1 : -1;
+    }
+
+    // Get total count for pagination
+    const total = await Doctor.countDocuments(query);
+
+    // Fetch doctors with pagination
     const doctors = await Doctor.find(query)
       .populate('user', 'name email phone image')
+      .skip(skip)
       .limit(limit)
-      .sort({ createdAt: -1 })
+      .sort(sort)
       .lean();
 
-    console.log(`✅ Found ${doctors.length} doctors`);
+    console.log(`✅ Found ${doctors.length} doctors out of ${total} total`);
 
     return NextResponse.json({
       success: true,
       count: doctors.length,
-      data: doctors.map((doctor: any) => ({
-        id: doctor._id.toString(),
-        user: doctor.user,
-        profile: doctor.profile,
-        appointments: doctor.appointments,
-        patients: doctor.patients,
-        schedules: doctor.schedules,
-        createdAt: doctor.createdAt,
-        updatedAt: doctor.updatedAt,
-      })),
+      total,
+      data: doctors.map((doctor: any) => formatDoctorResponse(doctor)),
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
     });
   } catch (error) {
     console.error('❌ Error fetching doctors:', error);
@@ -141,6 +164,37 @@ export async function GET(request: NextRequest) {
       { status: 500 }
     );
   }
+}
+
+// Helper function to format doctor response
+function formatDoctorResponse(doctor: any) {
+  return {
+    id: doctor._id.toString(),
+    name: doctor.user?.name || 'Unknown',
+    email: doctor.user?.email || '',
+    phone: doctor.user?.phone || '',
+    image: doctor.user?.image || null,
+    specialization: doctor.profile?.specialization || '',
+    department: doctor.profile?.department || '',
+    experience: doctor.profile?.experience || 0,
+    consultationFee: doctor.profile?.consultationFee || 0,
+    isVerified: doctor.profile?.isVerified || false,
+    rating: doctor.profile?.rating || { average: 0, count: 0 },
+    licenseNumber: doctor.profile?.licenseNumber || '',
+    licenseExpiry: doctor.profile?.licenseExpiry || null,
+    qualifications: doctor.profile?.qualifications || [],
+    languages: doctor.profile?.languages || [],
+    services: doctor.profile?.services || [],
+    availability: doctor.profile?.availability || {},
+    hospital: doctor.profile?.hospitalAffiliation || '',
+    awards: doctor.profile?.awards || [],
+    publications: doctor.profile?.publications || [],
+    appointments: doctor.appointments || [],
+    patients: doctor.patients || [],
+    schedules: doctor.schedules || [],
+    createdAt: doctor.createdAt,
+    updatedAt: doctor.updatedAt,
+  };
 }
 
 export async function POST(request: NextRequest) {
@@ -258,16 +312,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         success: true,
-        data: {
-          id: doctor._id.toString(),
-          user: doctor.user,
-          profile: doctor.profile,
-          appointments: doctor.appointments,
-          patients: doctor.patients,
-          schedules: doctor.schedules,
-          createdAt: doctor.createdAt,
-          updatedAt: doctor.updatedAt,
-        },
+        data: formatDoctorResponse(doctor),
       },
       { status: 201 }
     );

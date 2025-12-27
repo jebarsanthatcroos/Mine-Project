@@ -41,17 +41,13 @@ export async function GET(
       isActive: true,
     });
 
+    // Format the response to match frontend expectations
+    const formattedDoctor = formatDoctorResponse(doctor);
+
     return NextResponse.json({
       success: true,
       data: {
-        id: (doctor._id as any).toString(),
-        user: doctor.user,
-        profile: doctor.profile,
-        appointments: doctor.appointments,
-        patients: doctor.patients,
-        schedules: doctor.schedules,
-        createdAt: doctor.createdAt,
-        updatedAt: doctor.updatedAt,
+        ...formattedDoctor,
         stats: {
           totalAppointments: appointmentCount,
           totalPatients: uniquePatients.length,
@@ -67,8 +63,39 @@ export async function GET(
   }
 }
 
+// Helper function to format doctor response (same as in the list API)
+function formatDoctorResponse(doctor: any) {
+  return {
+    id: doctor._id.toString(),
+    name: doctor.user?.name || 'Unknown',
+    email: doctor.user?.email || '',
+    phone: doctor.user?.phone || '',
+    image: doctor.user?.image || null,
+    specialization: doctor.profile?.specialization || '',
+    department: doctor.profile?.department || '',
+    experience: doctor.profile?.experience || 0,
+    consultationFee: doctor.profile?.consultationFee || 0,
+    isVerified: doctor.profile?.isVerified || false,
+    rating: doctor.profile?.rating || { average: 0, count: 0 },
+    licenseNumber: doctor.profile?.licenseNumber || '',
+    licenseExpiry: doctor.profile?.licenseExpiry || null,
+    qualifications: doctor.profile?.qualifications || [],
+    languages: doctor.profile?.languages || [],
+    services: doctor.profile?.services || [],
+    availability: doctor.profile?.availability || {},
+    hospital: doctor.profile?.hospitalAffiliation || '',
+    awards: doctor.profile?.awards || [],
+    publications: doctor.profile?.publications || [],
+    appointments: doctor.appointments || [],
+    patients: doctor.patients || [],
+    schedules: doctor.schedules || [],
+    createdAt: doctor.createdAt,
+    updatedAt: doctor.updatedAt,
+  };
+}
+
 export async function PUT(
-  _request: NextRequest,
+  request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
   try {
@@ -80,7 +107,7 @@ export async function PUT(
     }
 
     const { id } = await context.params;
-    const body = await _request.json();
+    const body = await request.json();
 
     // Check if doctor exists
     const existingDoctor = await Doctor.findById(id);
@@ -98,11 +125,30 @@ export async function PUT(
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
-    // Update profile fields
+    // Handle profile updates
     if (body.profile) {
-      Object.keys(body.profile).forEach(key => {
-        if (body.profile[key] !== undefined) {
-          (existingDoctor.profile as any)[key] = body.profile[key];
+      // Update individual profile fields
+      const profileUpdates = body.profile;
+
+      // Update user information if provided
+      if (profileUpdates.name || profileUpdates.email || profileUpdates.phone) {
+        const userUpdates: any = {};
+        if (profileUpdates.name !== undefined)
+          userUpdates.name = profileUpdates.name;
+        if (profileUpdates.email !== undefined)
+          userUpdates.email = profileUpdates.email;
+        if (profileUpdates.phone !== undefined)
+          userUpdates.phone = profileUpdates.phone;
+
+        await User.findByIdAndUpdate(existingDoctor.user, userUpdates);
+      }
+
+      // Update doctor profile fields
+      Object.keys(profileUpdates).forEach(key => {
+        if (key !== 'name' && key !== 'email' && key !== 'phone') {
+          if (profileUpdates[key] !== undefined) {
+            (existingDoctor.profile as any)[key] = profileUpdates[key];
+          }
         }
       });
     }
@@ -119,16 +165,7 @@ export async function PUT(
 
     return NextResponse.json({
       success: true,
-      data: {
-        id: existingDoctor._id.toString(),
-        user: existingDoctor.user,
-        profile: existingDoctor.profile,
-        appointments: existingDoctor.appointments,
-        patients: existingDoctor.patients,
-        schedules: existingDoctor.schedules,
-        createdAt: existingDoctor.createdAt,
-        updatedAt: existingDoctor.updatedAt,
-      },
+      data: formatDoctorResponse(existingDoctor),
     });
   } catch (error: any) {
     console.error('Error updating doctor:', error);
@@ -142,15 +179,23 @@ export async function PUT(
       );
     }
 
+    // Handle duplicate key errors
+    if (error.code === 11000) {
+      return NextResponse.json(
+        { error: 'Duplicate field value entered' },
+        { status: 400 }
+      );
+    }
+
     return NextResponse.json(
-      { error: 'Failed to update doctor' },
+      { error: 'Failed to update doctor', details: error.message },
       { status: 500 }
     );
   }
 }
 
 export async function DELETE(
-  _request: NextRequest,
+  request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
   try {

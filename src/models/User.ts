@@ -1,6 +1,8 @@
 import { Schema, model, models, Document, Types, Model } from 'mongoose';
 
 export interface IUser {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  _id: any;
   name: string;
   email: string;
   nic: string;

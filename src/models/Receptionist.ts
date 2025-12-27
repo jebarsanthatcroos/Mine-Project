@@ -3,6 +3,7 @@ import { Schema, model, models, Document, Types, Model } from 'mongoose';
 interface IUserDocument extends Document {
   _id: Types.ObjectId;
   name: string;
+  nic: string;
   email: string;
   phone: string;
   image?: string;
@@ -11,6 +12,8 @@ interface IUserDocument extends Document {
 }
 
 export interface IReceptionist {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  _id: any;
   user: Types.ObjectId | IUserDocument;
   employeeId: string;
   shift: 'MORNING' | 'EVENING' | 'NIGHT' | 'FULL_DAY';
