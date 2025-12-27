@@ -1,0 +1,64 @@
+version: '3.8'
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    container_name: mini-project-dev
+    restart: unless-stopped
+    ports:
+      - '3000:3000'
+    environment:
+      - NODE_ENV=production
+      - MONGODB_URI=mongodb://jebarsanthatcros:Dhanishi.16@mongodb:27017/miniproject?authSource=admin
+      - NEXTAUTH_URL=http://localhost:3000
+      - NEXTAUTH_SECRET=c305ovj/L8OWzTHVm2Pe31WFa4URPq7SxLQv8h7BabM=
+    networks:
+      - app-network
+    depends_on:
+      - mongodb
+    volumes:
+      - .:/app
+      - /app/node_modules
+      - /app/.next
+    command: npm run dev
+
+  mongodb:
+    image: mongo:7
+    container_name: mini-project-mongodb-dev
+    restart: unless-stopped
+    ports:
+      - '27017:27017'
+    environment:
+      - MONGO_INITDB_ROOT_USERNAME=jebarsanthatcros
+        - MONGO_INITDB_ROOT_PASSWORD=Dhanishi.16
+        - MONGO_INITDB_DATABASE=miniproject
+    volumes:
+      - mongodb-dev-data:/data/db
+    networks:
+      - app-network
+
+  mongo-express:
+    image: mongo-express:latest
+    container_name: mini-project-mongo-express-dev
+    restart: unless-stopped
+    ports:
+      - '8081:8081'
+    environment:
+      - ME_CONFIG_MONGODB_ADMINUSERNAME=jebarsanthatcros
+      - ME_CONFIG_MONGODB_ADMINPASSWORD=Dhanishi.16
+      - ME_CONFIG_MONGODB_URL=mongodb://jebarsanthatcros:Dhanishi.16@mongodb:27017/
+      - ME_CONFIG_BASICAUTH_USERNAME=jebarsanthatcros
+      - ME_CONFIG_BASICAUTH_PASSWORD=Dhanishi.16
+    networks:
+      - app-network
+    depends_on:
+      - mongodb
+
+networks:
+  app-network:
+    driver: bridge
+
+volumes:
+  mongodb-dev-data:

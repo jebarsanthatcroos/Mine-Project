@@ -2,9 +2,9 @@ import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  output: 'standalone',
 
   images: {
-    // Use remotePatterns instead of the deprecated 'domains'
     remotePatterns: [
       { protocol: 'https', hostname: 'th.bing.com' },
       { protocol: 'https', hostname: 'example.com' },
@@ -15,6 +15,7 @@ const nextConfig: NextConfig = {
       { protocol: 'https', hostname: 'source.unsplash.com' },
       { protocol: 'https', hostname: 'avatars.githubusercontent.com' },
       { protocol: 'https', hostname: 'lh3.googleusercontent.com' },
+      { protocol: 'http', hostname: 'localhost' },
     ],
   },
 
@@ -23,11 +24,14 @@ const nextConfig: NextConfig = {
   },
 
   compiler: {
-    removeConsole: process.env.NODE_ENV === 'development',
+    removeConsole: process.env.NODE_ENV === 'production',
   },
 
   experimental: {
-    serverActions: {},
+    serverActions: {
+      bodySizeLimit: '2mb',
+    },
+    serverComponentsExternalPackages: ['mongoose'],
   },
 };
 

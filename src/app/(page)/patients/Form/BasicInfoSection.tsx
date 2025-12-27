@@ -32,7 +32,7 @@ interface BasicInfoSectionProps {
 
 const BasicInfoSection: React.FC<BasicInfoSectionProps> = ({
   formData,
-  users,
+  users = [], // Default to empty array
   loadingUsers,
   formErrors,
   onFormDataChange,
@@ -121,7 +121,7 @@ const BasicInfoSection: React.FC<BasicInfoSectionProps> = ({
               <div className='animate-spin rounded-full h-4 w-4 border-b-2 border-blue-600'></div>
               Loading users...
             </div>
-          ) : users.length === 0 ? (
+          ) : !users || users.length === 0 ? (
             <p className='text-sm text-gray-500'>No users available</p>
           ) : (
             <>
