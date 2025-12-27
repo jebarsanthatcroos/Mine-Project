@@ -10,12 +10,12 @@ import { useAppointments } from '@/hooks/useAppointments';
 import { useAppointmentStats } from '@/hooks/useAppointmentStats';
 
 // Components
-import { Header } from '@/components/Patient/book/Header';
-import { ErrorDisplay } from '@/components/Patient/book/ErrorDisplay';
-import { FilterBar } from '@/components/Patient/book/FilterBar';
-import { EmptyState } from '@/components/Patient/book/EmptyState';
-import { AppointmentCard } from '@/components/Patient/book//AppointmentCard';
-import { StatsSummary } from '@/components/Patient/book/StatsSummary';
+import { Header } from '@/components/patient/book/Header';
+import { ErrorDisplay } from '@/components/patient/book/ErrorDisplay';
+import { FilterBar } from '@/components/patient/book/FilterBar';
+import { EmptyState } from '@/components/patient/book/EmptyState';
+import { AppointmentCard } from '@/components/patient/book//AppointmentCard';
+import { StatsSummary } from '@/components/patient/book/StatsSummary';
 
 export default function PatientAppointments() {
   const router = useRouter();

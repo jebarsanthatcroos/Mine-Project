@@ -36,7 +36,13 @@ export async function PATCH(
     }
 
     if (!receptionist.performanceMetrics) {
-      receptionist.performanceMetrics = {} as IPerformanceMetrics;
+      receptionist.performanceMetrics = {
+        averageCheckInTime: 0,
+        averageAppointmentTime: 0,
+        patientSatisfactionScore: 0,
+        totalAppointmentsHandled: 0,
+        errorRate: 0,
+      };
     }
 
     // Allowed keys from interface

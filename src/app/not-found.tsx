@@ -2,7 +2,7 @@
 
 import { motion, useAnimation } from 'framer-motion';
 import { useEffect } from 'react';
-import Logo from '@/components/Logo';
+import Logo from '@/components/Logo.static';
 import { initializeNotFoundEffects } from './notFoundEffects';
 import Link from 'next/link';
 

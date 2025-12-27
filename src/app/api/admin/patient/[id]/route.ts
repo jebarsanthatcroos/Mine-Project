@@ -1,17 +1,16 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-// app/api/admin/patient/[id]/route.ts
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
 import Patient from '@/models/Patient';
 import mongoose from 'mongoose';
 
 export async function GET(
-  request: NextRequest,
-  { params }: { params: { id: string } }
+  _request: Request,
+  context: { params: Promise<{ id: string }> }
 ) {
   try {
     await connectDB();
-    const { id } = params;
+    const { id } = await context.params;
 
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return NextResponse.json(
@@ -34,7 +33,7 @@ export async function GET(
       data: formatPatientResponse(patient),
     });
   } catch (error) {
-    console.error('❌ Error fetching patient:', error);
+    console.error('Error fetching patient:', error);
     return NextResponse.json(
       { error: 'Failed to fetch patient' },
       { status: 500 }
@@ -43,13 +42,13 @@ export async function GET(
 }
 
 export async function PUT(
-  request: NextRequest,
-  { params }: { params: { id: string } }
+  _request: Request,
+  context: { params: Promise<{ id: string }> }
 ) {
   try {
     await connectDB();
-    const { id } = params;
-    const body = await request.json();
+    const { id } = await context.params;
+    const body = await _request.json();
 
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return NextResponse.json(
@@ -164,7 +163,7 @@ export async function PUT(
       data: formatPatientResponse(patient.toObject()),
     });
   } catch (error: any) {
-    console.error('❌ Error updating patient:', error);
+    console.error('Error updating patient:', error);
 
     if (error.code === 11000) {
       if (error.keyPattern?.email) {
@@ -197,13 +196,12 @@ export async function PUT(
 }
 
 export async function DELETE(
-  request: NextRequest,
-  { params }: { params: { id: string } }
+  _request: Request,
+  context: { params: Promise<{ id: string }> }
 ) {
   try {
     await connectDB();
-    const { id } = params;
-
+    const { id } = await context.params;
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return NextResponse.json(
         { error: 'Invalid patient ID' },
@@ -225,7 +223,7 @@ export async function DELETE(
       message: 'Patient deactivated successfully',
     });
   } catch (error) {
-    console.error('❌ Error deactivating patient:', error);
+    console.error(' Error deactivating patient:', error);
     return NextResponse.json(
       { error: 'Failed to deactivate patient' },
       { status: 500 }

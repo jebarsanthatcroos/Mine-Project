@@ -5,7 +5,7 @@ import User from '@/models/User';
 import { authOptions } from '@/app/api/auth/[...nextauth]/route';
 import bcrypt from 'bcryptjs';
 
-export async function POST_DELETE(req: NextRequest) {
+export async function DELETE(_req: NextRequest) {
   try {
     const session = await getServerSession(authOptions);
 
@@ -16,8 +16,7 @@ export async function POST_DELETE(req: NextRequest) {
       );
     }
 
-    const body = await req.json();
-    const { password, confirmText } = body;
+    const { password, confirmText } = await _req.json();
 
     if (confirmText !== 'DELETE') {
       return NextResponse.json(
@@ -40,7 +39,7 @@ export async function POST_DELETE(req: NextRequest) {
       );
     }
 
-    // Verify password if user has one (not OAuth)
+    // Verify password if user has one (non-OAuth)
     if (user.password) {
       if (!password) {
         return NextResponse.json(
@@ -49,9 +48,8 @@ export async function POST_DELETE(req: NextRequest) {
         );
       }
 
-      const isPasswordValid = await bcrypt.compare(password, user.password);
-
-      if (!isPasswordValid) {
+      const isValid = await bcrypt.compare(password, user.password);
+      if (!isValid) {
         return NextResponse.json(
           { success: false, error: 'Incorrect password' },
           { status: 401 }
@@ -60,9 +58,10 @@ export async function POST_DELETE(req: NextRequest) {
     }
 
     user.isActive = false;
-    user.email = `deleted_${user._id}@deleted.com`; // Prevent email conflicts
+    user.email = `deleted_${user._id}@deleted.com`;
     user.updatedAt = new Date();
     await user.save();
+
     return NextResponse.json({
       success: true,
       message: 'Account deleted successfully',
