@@ -41,25 +41,25 @@ async function connectDB() {
   }
 
   if (mongoose.connection.readyState >= 1) {
-    console.log('✅ Already connected to MongoDB');
+    console.log('Already connected to MongoDB');
     return;
   }
 
-  console.log('🔌 Connecting to MongoDB...');
+  console.log(' Connecting to MongoDB...');
   await mongoose.connect(mongoUri);
-  console.log('✅ Connected to MongoDB');
+  console.log(' Connected to MongoDB');
 }
 
 async function migrateNotificationPreferences() {
   try {
-    console.log('🚀 Starting Notification Preferences Migration...');
+    console.log('Starting Notification Preferences Migration...');
     console.log('━'.repeat(50));
 
     await connectDB();
 
     const User = mongoose.models.User || mongoose.model('User', userSchema);
 
-    console.log('📊 Analyzing database...');
+    console.log('Analyzing database...');
 
     const usersWithoutPrefs = await User.countDocuments({
       $or: [
@@ -82,7 +82,7 @@ async function migrateNotificationPreferences() {
       process.exit(0);
     }
 
-    console.log(`🔄 Updating ${usersWithoutPrefs} users...`);
+    console.log(`Updating ${usersWithoutPrefs} users...`);
 
     const result = await User.updateMany(
       {
