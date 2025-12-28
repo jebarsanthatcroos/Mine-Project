@@ -31,8 +31,9 @@ const nextConfig: NextConfig = {
     serverActions: {
       bodySizeLimit: '2mb',
     },
-    serverComponentsExternalPackages: ['mongoose'],
   },
+
+  serverExternalPackages: ['mongoose'],
 };
 
 export default nextConfig;
