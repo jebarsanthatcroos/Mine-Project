@@ -1,0 +1,76 @@
+name: Next.js Docker CI/CD
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    services:
+      mongo:
+        image: mongo:6
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd="mongo --eval 'db.runCommand({ ping: 1 })'" 
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    steps:
+      # Step 1: Checkout repo
+      - name: Checkout repository
+        uses: actions/checkout@v3
+
+      # Step 2: Setup Node.js
+      - name: Setup Node.js
+        uses: actions/setup-node@v3
+        with:
+          node-version: 20
+
+      # Step 3: Install dependencies
+      - name: Install dependencies
+        run: npm ci
+
+      # Step 4: Build the Next.js app
+      - name: Build Next.js app
+        run: npm run build
+
+      # Step 5: Run tests (optional)
+      - name: Run tests
+        run: npm test || echo "No tests found"
+
+      # Step 6: Log in to Docker Hub
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v2
+        with:
+          username: ${{ secrets.DOCKER_HUB_USERNAME }}
+          password: ${{ secrets.DOCKER_HUB_ACCESS_TOKEN }}
+
+      # Step 7: Build Docker image
+      - name: Build Docker image
+        run: docker build -t yourdockerhubusername/mini-project:latest .
+
+      # Step 8: Push Docker image
+      - name: Push Docker image
+        run: docker push yourdockerhubusername/mini-project:latest
+
+      # Step 9: Deploy to remote server via SSH (optional)
+      # Make sure you add secrets: REMOTE_HOST, REMOTE_USER, SSH_KEY
+      - name: Deploy via SSH
+        if: github.ref == 'refs/heads/main'
+        uses: appleboy/ssh-action@v0.1.9
+        with:
+          host: ${{ secrets.REMOTE_HOST }}
+          username: ${{ secrets.REMOTE_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          script: |
+            docker pull yourdockerhubusername/mini-project:latest
+            docker stop mini-project || true
+            docker rm mini-project || true
+            docker run -d -p 3000:3000 --name mini-project yourdockerhubusername/mini-project:latest

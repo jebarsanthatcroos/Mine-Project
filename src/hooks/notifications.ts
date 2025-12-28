@@ -1,257 +1,235 @@
+// hooks/useNotifications.ts or hooks/notifications.ts
 'use client';
 
+import { useState, useEffect, useCallback } from 'react';
 import { useSession } from 'next-auth/react';
-import { useState, useCallback, useEffect } from 'react';
-import {
-  Notification,
-  NotificationPreferences,
-  NotificationsResponse,
-  MarkAsReadData,
-  CreateNotificationData,
-} from '@/types/notifications';
+
+export interface Notification {
+  id: string;
+  userId: string;
+  title: string;
+  message: string;
+  type: 'info' | 'success' | 'warning' | 'error' | 'system';
+  priority: 'low' | 'medium' | 'high' | 'urgent';
+  read: boolean;
+  actionUrl?: string;
+  actionLabel?: string;
+  relatedId?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface NotificationPreferences {
+  emailNotifications: boolean;
+  pushNotifications: boolean;
+  inAppNotifications: boolean;
+  appointmentReminders: boolean;
+  messageAlerts: boolean;
+  systemUpdates: boolean;
+  marketingEmails: boolean;
+}
+
+const defaultPreferences: NotificationPreferences = {
+  emailNotifications: true,
+  pushNotifications: true,
+  inAppNotifications: true,
+  appointmentReminders: true,
+  messageAlerts: true,
+  systemUpdates: true,
+  marketingEmails: false,
+};
 
 export function useNotifications() {
-  const { data: session } = useSession();
+  const { data: session, status } = useSession();
   const [notifications, setNotifications] = useState<Notification[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
   const [preferences, setPreferences] =
-    useState<NotificationPreferences | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
+    useState<NotificationPreferences>(defaultPreferences);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const unreadCount = notifications.filter(n => !n.read).length;
+
   // Fetch notifications
-  const fetchNotifications = useCallback(
-    async (page: number = 1, limit: number = 20) => {
-      if (!session?.user?.id) return;
-
-      try {
-        setIsLoading(true);
-        setError(null);
-
-        const response = await fetch(
-          `/api/notifications?page=${page}&limit=${limit}`
-        );
-        const result: NotificationsResponse = await response.json();
-
-        if (!response.ok) {
-          throw new Error(result.error || 'Failed to fetch notifications');
-        }
-
-        if (result.success && result.data) {
-          setNotifications(result.data as Notification[]);
-
-          // Calculate unread count
-          const unread = (result.data as Notification[]).filter(
-            n => !n.read
-          ).length;
-          setUnreadCount(unread);
-        }
-      } catch (err) {
-        console.error('Error fetching notifications:', err);
-        setError(
-          err instanceof Error ? err.message : 'Failed to fetch notifications'
-        );
-      } finally {
-        setIsLoading(false);
-      }
-    },
-    [session?.user?.id]
-  );
-
-  // Fetch notification preferences
-  const fetchPreferences = useCallback(async () => {
-    if (!session?.user?.id) return;
+  const fetchNotifications = useCallback(async () => {
+    if (status !== 'authenticated' || !session) {
+      setLoading(false);
+      return;
+    }
 
     try {
-      const response = await fetch('/api/notifications/preferences');
-      const result = await response.json();
+      setError(null);
+      const response = await fetch('/api/notifications');
 
       if (!response.ok) {
-        throw new Error(result.error || 'Failed to fetch preferences');
+        throw new Error(`Failed to fetch notifications: ${response.status}`);
       }
 
-      if (result.success && result.data) {
-        setPreferences(result.data);
+      const data = await response.json();
+
+      if (data.success && Array.isArray(data.data)) {
+        setNotifications(data.data);
+      } else {
+        console.warn('Invalid notifications response:', data);
+        setNotifications([]);
+      }
+    } catch (err) {
+      console.error('Error fetching notifications:', err);
+      setError(
+        err instanceof Error ? err.message : 'Failed to fetch notifications'
+      );
+      setNotifications([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [session, status]);
+
+  // Fetch preferences
+  const fetchPreferences = useCallback(async () => {
+    if (status !== 'authenticated' || !session) {
+      return;
+    }
+
+    try {
+      console.log('Fetching notification preferences...');
+      const response = await fetch('/api/notifications/preferences');
+
+      console.log('Preferences response status:', response.status);
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        console.error('Failed to fetch preferences:', errorData);
+        throw new Error(`Failed to fetch preferences: ${response.status}`);
+      }
+
+      const data = await response.json();
+      console.log('Preferences data:', data);
+
+      if (data.success && data.data) {
+        setPreferences(data.data);
+      } else {
+        console.warn('Invalid preferences response, using defaults');
+        setPreferences(defaultPreferences);
       }
     } catch (err) {
       console.error('Error fetching preferences:', err);
+      // Keep default preferences on error
+      setPreferences(defaultPreferences);
     }
-  }, [session?.user?.id]);
+  }, [session, status]);
 
-  // Mark notifications as read/unread
+  // Initial fetch
+  useEffect(() => {
+    if (status === 'authenticated') {
+      fetchNotifications();
+      fetchPreferences();
+    } else if (status === 'unauthenticated') {
+      setLoading(false);
+      setNotifications([]);
+    }
+  }, [status, fetchNotifications, fetchPreferences]);
+
+  // Mark notifications as read
   const markAsRead = useCallback(
     async (notificationIds: string[], read: boolean = true) => {
-      if (!session?.user?.id) return;
+      if (!session) return;
 
       try {
-        const response = await fetch('/api/notifications/mark-read', {
-          method: 'PUT',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            notificationIds,
-            read,
-          } as MarkAsReadData),
+        const response = await fetch('/api/notifications/read', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ notificationIds, read }),
         });
 
-        const result: NotificationsResponse = await response.json();
-
         if (!response.ok) {
-          throw new Error(result.error || 'Failed to update notifications');
+          throw new Error('Failed to update read status');
         }
 
-        if (result.success) {
-          // Update local state
-          setNotifications(prev =>
-            prev.map(notification =>
-              notificationIds.includes(notification.id)
-                ? { ...notification, read }
-                : notification
-            )
-          );
-
-          // Update unread count
-          if (read) {
-            setUnreadCount(prev => Math.max(0, prev - notificationIds.length));
-          } else {
-            setUnreadCount(prev => prev + notificationIds.length);
-          }
-        }
+        // Update local state
+        setNotifications(prev =>
+          prev.map(n => (notificationIds.includes(n.id) ? { ...n, read } : n))
+        );
       } catch (err) {
         console.error('Error marking notifications as read:', err);
+        throw err;
       }
     },
-    [session?.user?.id]
+    [session]
   );
 
-  // Mark all as read
-  const markAllAsRead = useCallback(async () => {
-    if (!session?.user?.id) return;
+  // Update preferences
+  const updatePreferences = useCallback(
+    async (newPreferences: Partial<NotificationPreferences>) => {
+      if (!session) {
+        throw new Error('Not authenticated');
+      }
 
-    const unreadNotifications = notifications.filter(n => !n.read);
-    if (unreadNotifications.length === 0) return;
+      try {
+        const updatedPreferences = { ...preferences, ...newPreferences };
 
-    const notificationIds = unreadNotifications.map(n => n.id);
-    await markAsRead(notificationIds, true);
-  }, [session?.user?.id, notifications, markAsRead]);
+        console.log('Updating preferences:', updatedPreferences);
+
+        const response = await fetch('/api/notifications/preferences', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(updatedPreferences),
+        });
+
+        if (!response.ok) {
+          const errorData = await response.json();
+          console.error('Failed to update preferences:', errorData);
+          throw new Error(errorData.message || 'Failed to update preferences');
+        }
+
+        const data = await response.json();
+        console.log('Preferences updated:', data);
+
+        if (data.success && data.data) {
+          setPreferences(data.data);
+        }
+
+        return data;
+      } catch (err) {
+        console.error('Error updating preferences:', err);
+        throw err;
+      }
+    },
+    [session, preferences]
+  );
 
   // Delete notification
   const deleteNotification = useCallback(
     async (notificationId: string) => {
-      if (!session?.user?.id) return;
+      if (!session) return;
 
       try {
         const response = await fetch(`/api/notifications/${notificationId}`, {
           method: 'DELETE',
         });
 
-        const result: NotificationsResponse = await response.json();
-
         if (!response.ok) {
-          throw new Error(result.error || 'Failed to delete notification');
+          throw new Error('Failed to delete notification');
         }
 
-        if (result.success) {
-          // Remove from local state
-          setNotifications(prev => prev.filter(n => n.id !== notificationId));
-
-          // Update unread count if the deleted notification was unread
-          const deletedNotification = notifications.find(
-            n => n.id === notificationId
-          );
-          if (deletedNotification && !deletedNotification.read) {
-            setUnreadCount(prev => Math.max(0, prev - 1));
-          }
-        }
+        // Update local state
+        setNotifications(prev => prev.filter(n => n.id !== notificationId));
       } catch (err) {
         console.error('Error deleting notification:', err);
+        throw err;
       }
     },
-    [session?.user?.id, notifications]
+    [session]
   );
-
-  // Update preferences
-  const updatePreferences = useCallback(
-    async (newPreferences: Partial<NotificationPreferences>) => {
-      if (!session?.user?.id) return;
-
-      try {
-        const response = await fetch('/api/notifications/preferences', {
-          method: 'PUT',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify(newPreferences),
-        });
-
-        const result = await response.json();
-
-        if (!response.ok) {
-          throw new Error(result.error || 'Failed to update preferences');
-        }
-
-        if (result.success && result.data) {
-          setPreferences(result.data);
-          return true;
-        }
-
-        return false;
-      } catch (err) {
-        console.error('Error updating preferences:', err);
-        return false;
-      }
-    },
-    [session?.user?.id]
-  );
-
-  // Create notification (for testing or admin use)
-  const createNotification = useCallback(
-    async (data: CreateNotificationData) => {
-      try {
-        const response = await fetch('/api/notifications', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify(data),
-        });
-
-        const result: NotificationsResponse = await response.json();
-
-        if (!response.ok) {
-          throw new Error(result.error || 'Failed to create notification');
-        }
-
-        return result.success;
-      } catch (err) {
-        console.error('Error creating notification:', err);
-        return false;
-      }
-    },
-    []
-  );
-
-  // Initial data fetch
-  useEffect(() => {
-    if (session?.user?.id) {
-      fetchNotifications();
-      fetchPreferences();
-    }
-  }, [session?.user?.id, fetchNotifications, fetchPreferences]);
 
   return {
     notifications,
-    unreadCount,
     preferences,
-    isLoading,
+    unreadCount,
+    loading,
     error,
     fetchNotifications,
     fetchPreferences,
     markAsRead,
-    markAllAsRead,
-    deleteNotification,
     updatePreferences,
-    createNotification,
+    deleteNotification,
   };
 }

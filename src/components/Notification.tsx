@@ -3,18 +3,78 @@
 import { useState, useRef, useEffect } from 'react';
 import { useSession } from 'next-auth/react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useNotifications } from '@/hooks/notifications';
 import { FiBell, FiCheck, FiSettings, FiExternalLink } from 'react-icons/fi';
 import Link from 'next/link';
+
+interface Notification {
+  id: string;
+  userId: string;
+  title: string;
+  message: string;
+  type: 'info' | 'success' | 'warning' | 'error' | 'system';
+  priority: 'low' | 'medium' | 'high' | 'urgent';
+  read: boolean;
+  actionUrl?: string;
+  actionLabel?: string;
+  relatedId?: string;
+  createdAt: string;
+  updatedAt: string;
+}
 
 export default function NotificationBell() {
   const { data: session } = useSession();
   const [isOpen, setIsOpen] = useState(false);
+  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [loading, setLoading] = useState(true);
   const dropdownRef = useRef<HTMLDivElement>(null);
-  const { notifications, unreadCount, markAsRead } = useNotifications();
 
+  const unreadCount = notifications.filter(n => !n.read).length;
   const recentNotifications = notifications.slice(0, 5);
   const hasUnread = unreadCount > 0;
+
+  // Fetch notifications
+  useEffect(() => {
+    if (session?.user) {
+      fetchNotifications();
+    }
+  }, [session]);
+
+  const fetchNotifications = async () => {
+    try {
+      const response = await fetch('/api/notifications');
+      if (response.ok) {
+        const data = await response.json();
+        if (data.success && Array.isArray(data.data)) {
+          setNotifications(data.data);
+        }
+      }
+    } catch (error) {
+      console.error('Error fetching notifications:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const markAsRead = async (
+    notificationIds: string[],
+    read: boolean = true
+  ) => {
+    try {
+      const response = await fetch('/api/notifications/read', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ notificationIds, read }),
+      });
+
+      if (response.ok) {
+        setNotifications(prev =>
+          prev.map(n => (notificationIds.includes(n.id) ? { ...n, read } : n))
+        );
+      }
+    } catch (error) {
+      console.error('Error marking notifications as read:', error);
+    }
+  };
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -59,6 +119,7 @@ export default function NotificationBell() {
       <button
         onClick={() => setIsOpen(!isOpen)}
         className='relative p-2 text-gray-400 hover:text-gray-600 transition-colors'
+        aria-label='Notifications'
       >
         <FiBell className='h-6 w-6' />
         {hasUnread && (
@@ -106,7 +167,12 @@ export default function NotificationBell() {
             </div>
 
             <div className='max-h-96 overflow-y-auto'>
-              {recentNotifications.length === 0 ? (
+              {loading ? (
+                <div className='p-4 text-center text-gray-500'>
+                  <div className='animate-spin h-6 w-6 border-2 border-blue-500 border-t-transparent rounded-full mx-auto'></div>
+                  <p className='text-sm mt-2'>Loading...</p>
+                </div>
+              ) : recentNotifications.length === 0 ? (
                 <div className='p-4 text-center text-gray-500'>
                   <FiBell className='h-8 w-8 mx-auto mb-2 text-gray-300' />
                   <p className='text-sm'>No notifications</p>
