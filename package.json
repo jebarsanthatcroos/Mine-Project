@@ -12,6 +12,7 @@
     "format:check": "prettier --check .",
     "lint:format": "npm run lint:fix && npm run format",
     "type-check": "tsc --noEmit",
+    "migrate:notifications": "tsx scripts/migrateNotificationPreferences.ts",
     "test": "jest",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage"
@@ -68,6 +69,7 @@
     "tailwindcss": "^4",
     "ts-jest": "^29.4.6",
     "ts-node": "^10.9.2",
+    "tsx": "^4.21.0",
     "typescript": "^5.9.3"
   }
 }

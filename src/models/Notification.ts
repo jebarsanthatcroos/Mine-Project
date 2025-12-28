@@ -7,6 +7,7 @@ export interface INotification extends Document {
   type: 'info' | 'success' | 'warning' | 'error' | 'system';
   priority: 'low' | 'medium' | 'high' | 'urgent';
   read: boolean;
+  readAt?: Date;
   actionUrl?: string;
   actionLabel?: string;
   relatedId?: string;
@@ -14,7 +15,7 @@ export interface INotification extends Document {
   updatedAt: Date;
 }
 
-const NotificationSchema: Schema = new Schema(
+const NotificationSchema = new Schema<INotification>(
   {
     userId: {
       type: String,
@@ -24,17 +25,16 @@ const NotificationSchema: Schema = new Schema(
     title: {
       type: String,
       required: true,
-      maxlength: [100, 'Title cannot exceed 100 characters'],
     },
     message: {
       type: String,
       required: true,
-      maxlength: [500, 'Message cannot exceed 500 characters'],
     },
     type: {
       type: String,
       enum: ['info', 'success', 'warning', 'error', 'system'],
       required: true,
+      default: 'info',
     },
     priority: {
       type: String,
@@ -44,19 +44,19 @@ const NotificationSchema: Schema = new Schema(
     read: {
       type: Boolean,
       default: false,
+      index: true,
+    },
+    readAt: {
+      type: Date,
     },
     actionUrl: {
       type: String,
-      default: null,
     },
     actionLabel: {
       type: String,
-      default: null,
-      maxlength: [50, 'Action label cannot exceed 50 characters'],
     },
     relatedId: {
       type: String,
-      default: null,
     },
   },
   {
@@ -64,8 +64,8 @@ const NotificationSchema: Schema = new Schema(
   }
 );
 
-NotificationSchema.index({ userId: 1, createdAt: -1 });
-NotificationSchema.index({ userId: 1, read: 1 });
+// Compound index for efficient queries
+NotificationSchema.index({ userId: 1, read: 1, createdAt: -1 });
 
 export default mongoose.models.Notification ||
   mongoose.model<INotification>('Notification', NotificationSchema);

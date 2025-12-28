@@ -20,11 +20,12 @@ export default function NotificationsPage() {
   const { data: session } = useSession();
   const [activeTab, setActiveTab] = useState<'all' | 'unread'>('all');
   const [showPreferences, setShowPreferences] = useState(false);
+  const [isMarkingAllRead, setIsMarkingAllRead] = useState(false);
   const {
     notifications,
     unreadCount,
     preferences,
-    isLoading,
+    loading: isLoading,
     error,
     markAsRead,
     markAllAsRead,
@@ -62,6 +63,15 @@ export default function NotificationsPage() {
         return 'border-l-blue-500';
       default:
         return 'border-l-gray-500';
+    }
+  };
+
+  const handleMarkAllAsRead = async () => {
+    setIsMarkingAllRead(true);
+    try {
+      await markAllAsRead();
+    } finally {
+      setIsMarkingAllRead(false);
     }
   };
 
@@ -116,11 +126,20 @@ export default function NotificationsPage() {
             <div className='flex space-x-3'>
               {unreadCount > 0 && (
                 <button
-                  onClick={markAllAsRead}
-                  className='flex items-center space-x-2 px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-md hover:bg-gray-200 transition-colors'
+                  onClick={() => handleMarkAllAsRead()}
+                  disabled={isMarkingAllRead}
+                  className={`flex items-center space-x-2 px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-md hover:bg-gray-200 transition-colors ${
+                    isMarkingAllRead ? 'opacity-50 cursor-not-allowed' : ''
+                  }`}
                 >
-                  <FiCheck className='h-4 w-4' />
-                  <span>Mark all as read</span>
+                  {isMarkingAllRead ? (
+                    <div className='animate-spin rounded-full h-4 w-4 border-b-2 border-gray-700' />
+                  ) : (
+                    <FiCheck className='h-4 w-4' />
+                  )}
+                  <span>
+                    {isMarkingAllRead ? 'Marking...' : 'Mark all as read'}
+                  </span>
                 </button>
               )}
               <button
